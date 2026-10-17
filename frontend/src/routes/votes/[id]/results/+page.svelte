@@ -3,12 +3,11 @@
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 	import { getVoteSubmissionApi, getEnrichedVoteApi, handleApiError } from '$lib/apiHelpers';
-	import { isAuthenticated, clearToken } from '$lib/auth';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
 	import type { VoteDetailedResultsDto, VoteWithEnrichedAirbnbOptionsDto } from '../../../../generated/models';
 
 	// Get vote ID from URL
-	$: voteId = parseInt($page.params.id);
+	$: voteId = parseInt($page.params.id ?? '0');
 
 	// State
 	let results: VoteDetailedResultsDto | null = null;
@@ -18,10 +17,6 @@
 	let showDetailedResults = false;
 
 	onMount(() => {
-		if (!isAuthenticated()) {
-			goto('/login');
-			return;
-		}
 		loadResults();
 	});
 
@@ -43,11 +38,6 @@
 			vote = voteData;
 
 		} catch (err) {
-			if (err instanceof Response && err.status === 401) {
-				clearToken();
-				goto('/login');
-				return;
-			}
 			error = await handleApiError(err);
 		} finally {
 			loading = false;
@@ -60,6 +50,17 @@
 
 	function getOptionById(optionId: number) {
 		return vote?.options.find(o => o.id === optionId);
+	}
+
+	function getVotersForRank(optionId: number, rank: number): string[] {
+		if (!results) return [];
+
+		return results.individualVoters
+			.filter(voter => {
+				const ranking = voter.rankings.find(r => r.rank === rank);
+				return ranking?.optionId === optionId;
+			})
+			.map(voter => voter.username);
 	}
 </script>
 
@@ -97,7 +98,7 @@
 				<div class="mb-3 sm:mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
 					<button
 						on:click={handleBack}
-						class="text-gray-300 transition-colors hover:text-white text-sm sm:text-base"
+						class="text-gray-300 transition-colors hover:text-white text-sm sm:text-base self-start"
 					>
 						← Back to Vote
 					</button>
@@ -109,6 +110,15 @@
 					>
 						{loading ? '↻ Reloading...' : '↻ Reload'}
 					</button>
+					{#if results && results.voteType === 'RANKING'}
+						<button
+							on:click={() => goto(`/votes/${voteId}/analysis`)}
+							class="rounded-xl border-2 border-purple-600 bg-purple-600/20 px-3 py-1.5 text-xs sm:text-sm font-semibold text-purple-300 backdrop-blur-sm transition-all duration-300 hover:bg-purple-600/30 self-start"
+							title="View statistical analysis"
+						>
+							📈 Statistical Analysis
+						</button>
+					{/if}
 				</div>
 
 				<div>
@@ -121,16 +131,10 @@
 
 			<!-- Results Overview -->
 			<div class="relative mb-6 sm:mb-8 rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 sm:p-6 md:p-8 shadow-2xl backdrop-blur-sm">
-				<div class="relative z-20 mb-4 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<div class="relative mb-4 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<h2 class="text-xl sm:text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
                         Results Overview
 					</h2>
-					<button
-						on:click={() => showDetailedResults = !showDetailedResults}
-						class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 sm:py-2.5 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 self-start cursor-pointer"
-					>
-						{showDetailedResults ? '👁️ Hide Details' : '👁️ Show Details'}
-					</button>
 				</div>
 
 				{#if results.totalSubmissions === 0}
@@ -142,18 +146,88 @@
 					<div class="space-y-3 sm:space-y-4">
 						{#each results.results as result, index}
 							{@const option = getOptionById(result.optionId)}
-							<div class="group rounded-xl border-2 transition-all duration-300 hover:scale-[1.01] hover:shadow-xl p-3 sm:p-4 md:p-5 {index === 0 ? 'border-blue-500 bg-gradient-to-br from-blue-900/40 to-blue-800/20 hover:shadow-blue-500/30' : index === 1 ? 'border-purple-500 bg-gradient-to-br from-purple-900/40 to-purple-800/20 hover:shadow-purple-500/30' : index === 2 ? 'border-green-500 bg-gradient-to-br from-green-900/40 to-green-800/20 hover:shadow-green-500/30' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-gray-500 hover:shadow-gray-500/20'}">
+							{@const numberOneVoters = getVotersForRank(result.optionId, 1)}
+							{@const numberTwoVoters = getVotersForRank(result.optionId, 2)}
+							{@const numberThreeVoters = getVotersForRank(result.optionId, 3)}
+							<div class="group rounded-xl border-2 transition-all duration-300 hover:scale-[1.01] hover:shadow-xl p-3 sm:p-4 md:p-5 {index === 0 ? 'border-purple-500 bg-gradient-to-br from-purple-900/40 to-purple-800/20 hover:shadow-purple-500/30' : index === 1 ? 'border-cyan-500 bg-gradient-to-br from-cyan-900/40 to-cyan-800/20 hover:shadow-cyan-500/30' : index === 2 ? 'border-amber-700 bg-gradient-to-br from-amber-900/40 to-amber-800/20 hover:shadow-amber-700/30' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-gray-500 hover:shadow-gray-500/20'}">
 								<!-- Decorative gradient overlay -->
-								<div class="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 rounded-xl pointer-events-none {index === 0 ? 'bg-gradient-to-br from-blue-500/10 to-transparent' : index === 1 ? 'bg-gradient-to-br from-purple-500/10 to-transparent' : index === 2 ? 'bg-gradient-to-br from-green-500/10 to-transparent' : 'bg-gradient-to-br from-gray-500/10 to-transparent'}"></div>
+								<div class="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100 rounded-xl pointer-events-none {index === 0 ? 'bg-gradient-to-br from-purple-500/10 to-transparent' : index === 1 ? 'bg-gradient-to-br from-cyan-500/10 to-transparent' : index === 2 ? 'bg-gradient-to-br from-amber-700/10 to-transparent' : 'bg-gradient-to-br from-gray-500/10 to-transparent'}"></div>
 
-								<div class="relative z-10">
+								<div class="relative">
 									<div class="mb-3 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
 										<div class="flex items-start gap-2 sm:gap-3 flex-1 min-w-0">
-											<div class="flex h-8 w-8 sm:h-10 sm:w-10 flex-shrink-0 items-center justify-center rounded-full font-bold text-white shadow-lg text-sm sm:text-base {index === 0 ? 'bg-gradient-to-br from-blue-500 to-blue-600' : index === 1 ? 'bg-gradient-to-br from-purple-500 to-purple-600' : index === 2 ? 'bg-gradient-to-br from-green-500 to-green-600' : 'bg-gradient-to-br from-gray-500 to-gray-600'}">
+											<div class="flex h-8 w-8 sm:h-10 sm:w-10 flex-shrink-0 items-center justify-center rounded-full font-bold text-white shadow-lg text-sm sm:text-base {index === 0 ? 'bg-gradient-to-br from-purple-500 to-purple-600' : index === 1 ? 'bg-gradient-to-br from-cyan-500 to-cyan-600' : index === 2 ? 'bg-gradient-to-br from-amber-700 to-amber-900' : 'bg-gradient-to-br from-gray-500 to-gray-600'}">
 												#{index + 1}
 											</div>
 											<div class="flex-1 min-w-0">
-												<h3 class="text-base sm:text-lg font-bold text-white break-words">{result.label}</h3>
+												<div class="flex items-center gap-2 flex-wrap">
+													<h3 class="text-base sm:text-lg font-bold text-white break-words">{result.label}</h3>
+													{#if results.voteType === 'RANKING'}
+														<!-- Rank #1 Badge -->
+														{#if numberOneVoters.length > 0}
+															<div class="relative group/tooltip1">
+																<span class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-purple-500 to-purple-600 px-2 py-0.5 text-xs font-bold text-white shadow-md cursor-help">
+																	🥇 {numberOneVoters.length}
+																</span>
+																<!-- Tooltip -->
+																<div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover/tooltip1:block z-[9999] pointer-events-none">
+																	<div class="bg-gray-900 border-2 border-purple-500 rounded-lg px-3 py-2 text-xs text-white shadow-xl whitespace-nowrap">
+																		<div class="font-bold mb-1 text-purple-400">Ranked #1 by:</div>
+																		{#each numberOneVoters as voterName}
+																			<div class="text-gray-200">• {voterName}</div>
+																		{/each}
+																		<!-- Arrow -->
+																		<div class="absolute top-full left-1/2 -translate-x-1/2 -mt-px">
+																			<div class="border-8 border-transparent border-t-purple-500"></div>
+																		</div>
+																	</div>
+																</div>
+															</div>
+														{/if}
+														<!-- Rank #2 Badge -->
+														{#if numberTwoVoters.length > 0}
+															<div class="relative group/tooltip2">
+																<span class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-cyan-500 to-cyan-600 px-2 py-0.5 text-xs font-bold text-white shadow-md cursor-help">
+																	🥈 {numberTwoVoters.length}
+																</span>
+																<!-- Tooltip -->
+																<div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover/tooltip2:block z-[9999] pointer-events-none">
+																	<div class="bg-gray-900 border-2 border-cyan-500 rounded-lg px-3 py-2 text-xs text-white shadow-xl whitespace-nowrap">
+																		<div class="font-bold mb-1 text-cyan-400">Ranked #2 by:</div>
+																		{#each numberTwoVoters as voterName}
+																			<div class="text-gray-200">• {voterName}</div>
+																		{/each}
+																		<!-- Arrow -->
+																		<div class="absolute top-full left-1/2 -translate-x-1/2 -mt-px">
+																			<div class="border-8 border-transparent border-t-cyan-500"></div>
+																		</div>
+																	</div>
+																</div>
+															</div>
+														{/if}
+														<!-- Rank #3 Badge -->
+														{#if numberThreeVoters.length > 0}
+															<div class="relative group/tooltip3">
+																<span class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-700 to-amber-900 px-2 py-0.5 text-xs font-bold text-white shadow-md cursor-help">
+																	🥉 {numberThreeVoters.length}
+																</span>
+																<!-- Tooltip -->
+																<div class="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover/tooltip3:block z-[9999] pointer-events-none">
+																	<div class="bg-gray-900 border-2 border-amber-700 rounded-lg px-3 py-2 text-xs text-white shadow-xl whitespace-nowrap">
+																		<div class="font-bold mb-1 text-amber-600">Ranked #3 by:</div>
+																		{#each numberThreeVoters as voterName}
+																			<div class="text-gray-200">• {voterName}</div>
+																		{/each}
+																		<!-- Arrow -->
+																		<div class="absolute top-full left-1/2 -translate-x-1/2 -mt-px">
+																			<div class="border-8 border-transparent border-t-amber-700"></div>
+																		</div>
+																	</div>
+																</div>
+															</div>
+														{/if}
+													{/if}
+												</div>
 												{#if option?.data}
 													<div class="mt-1 sm:mt-2 space-y-1">
 														{#if option.data.description}
@@ -195,7 +269,7 @@
 										<div class="text-left sm:text-right flex-shrink-0">
 											{#if result.averageRank !== undefined && result.averageRank !== null}
 												<!-- Primary metric: Average Rank -->
-												<div class="text-xl sm:text-2xl font-bold {index === 0 ? 'text-blue-400' : index === 1 ? 'text-purple-400' : index === 2 ? 'text-green-400' : 'text-gray-300'}">
+												<div class="text-xl sm:text-2xl font-bold {index === 0 ? 'text-purple-400' : index === 1 ? 'text-cyan-400' : index === 2 ? 'text-amber-600' : 'text-gray-300'}">
 													Avg: {result.averageRank.toFixed(2)}
 												</div>
 												<!-- Secondary metrics: Vote count and percentage -->
@@ -205,7 +279,7 @@
 											{:else}
 												<!-- Fallback for non-ranking votes -->
 												<div class="text-xl sm:text-2xl font-bold text-white">{result.voteCount} {result.voteCount === 1 ? 'vote' : 'votes'}</div>
-												<div class="text-sm sm:text-base font-semibold {index === 0 ? 'text-blue-400' : index === 1 ? 'text-purple-400' : index === 2 ? 'text-green-400' : 'text-gray-400'}">
+												<div class="text-sm sm:text-base font-semibold {index === 0 ? 'text-purple-400' : index === 1 ? 'text-cyan-400' : index === 2 ? 'text-amber-600' : 'text-gray-400'}">
 													{result.percentage.toFixed(1)}%
 												</div>
 											{/if}
@@ -215,7 +289,7 @@
 									<!-- Progress bar -->
 									<div class="mt-3 sm:mt-4 h-2.5 sm:h-3 overflow-hidden rounded-full bg-gray-600/50 backdrop-blur-sm">
 										<div
-											class="h-full rounded-full transition-all duration-500 {index === 0 ? 'bg-gradient-to-r from-blue-500 to-blue-600' : index === 1 ? 'bg-gradient-to-r from-purple-500 to-purple-600' : index === 2 ? 'bg-gradient-to-r from-green-500 to-green-600' : 'bg-gradient-to-r from-gray-500 to-gray-600'}"
+											class="h-full rounded-full transition-all duration-500 {index === 0 ? 'bg-gradient-to-r from-purple-500 to-purple-600' : index === 1 ? 'bg-gradient-to-r from-cyan-500 to-cyan-600' : index === 2 ? 'bg-gradient-to-r from-amber-700 to-amber-900' : 'bg-gradient-to-r from-gray-500 to-gray-600'}"
 											style="width: {result.percentage}%"
 										></div>
 									</div>
@@ -224,6 +298,15 @@
 						{/each}
 					</div>
 				{/if}
+
+				<div class="mt-6 sm:mt-8 flex justify-end">
+					<button
+						on:click={() => showDetailedResults = !showDetailedResults}
+						class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 sm:py-2.5 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 cursor-pointer"
+					>
+						{showDetailedResults ? '👁️ Hide Details' : '👁️ Show Details'}
+					</button>
+				</div>
 			</div>
 
 			<!-- Detailed Results -->
@@ -245,7 +328,6 @@
 									<div class="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
 										<div class="min-w-0">
 											<p class="font-semibold text-white text-sm sm:text-base truncate">{voter.username}</p>
-											<p class="text-xs sm:text-sm text-gray-400 truncate">{voter.email}</p>
 										</div>
 										<p class="text-xs sm:text-sm text-gray-400 flex-shrink-0">
 											{new Date(voter.submittedAt).toLocaleDateString()} {new Date(voter.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -257,7 +339,7 @@
 										<div class="space-y-2">
 											{#each voter.rankings.filter(r => r.rank !== undefined).sort((a, b) => (a.rank || 0) - (b.rank || 0)) as ranking}
 												<div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm">
-													<span class="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-xs font-bold text-white shadow-md flex-shrink-0">
+													<span class="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full text-xs font-bold text-white shadow-md flex-shrink-0 {ranking.rank === 1 ? 'bg-gradient-to-br from-purple-500 to-purple-600' : ranking.rank === 2 ? 'bg-gradient-to-br from-cyan-500 to-cyan-600' : ranking.rank === 3 ? 'bg-gradient-to-br from-amber-700 to-amber-900' : 'bg-gradient-to-br from-gray-500 to-gray-600'}">
 														{ranking.rank}
 													</span>
 													<span class="text-gray-300 break-words">{ranking.optionLabel}</span>

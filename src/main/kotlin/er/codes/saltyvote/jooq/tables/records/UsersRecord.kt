@@ -31,25 +31,21 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
         set(value): Unit = set(2, value)
         get(): String? = get(2) as String?
 
-    open var password: String?
-        set(value): Unit = set(3, value)
-        get(): String? = get(3) as String?
-
     open var admin: Boolean?
+        set(value): Unit = set(3, value)
+        get(): Boolean? = get(3) as Boolean?
+
+    open var enabled: Boolean?
         set(value): Unit = set(4, value)
         get(): Boolean? = get(4) as Boolean?
 
-    open var enabled: Boolean?
-        set(value): Unit = set(5, value)
-        get(): Boolean? = get(5) as Boolean?
-
     open var createdAt: OffsetDateTime?
-        set(value): Unit = set(6, value)
-        get(): OffsetDateTime? = get(6) as OffsetDateTime?
+        set(value): Unit = set(5, value)
+        get(): OffsetDateTime? = get(5) as OffsetDateTime?
 
     open var updatedAt: OffsetDateTime?
-        set(value): Unit = set(7, value)
-        get(): OffsetDateTime? = get(7) as OffsetDateTime?
+        set(value): Unit = set(6, value)
+        get(): OffsetDateTime? = get(6) as OffsetDateTime?
 
     // -------------------------------------------------------------------------
     // Primary key information
@@ -60,11 +56,10 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
     /**
      * Create a detached, initialised UsersRecord
      */
-    constructor(uuid: UUID? = null, email: String? = null, username: String? = null, password: String? = null, admin: Boolean? = null, enabled: Boolean? = null, createdAt: OffsetDateTime? = null, updatedAt: OffsetDateTime? = null): this() {
+    constructor(uuid: UUID? = null, email: String? = null, username: String? = null, admin: Boolean? = null, enabled: Boolean? = null, createdAt: OffsetDateTime? = null, updatedAt: OffsetDateTime? = null): this() {
         this.uuid = uuid
         this.email = email
         this.username = username
-        this.password = password
         this.admin = admin
         this.enabled = enabled
         this.createdAt = createdAt
@@ -80,7 +75,6 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
             this.uuid = value.uuid
             this.email = value.email
             this.username = value.username
-            this.password = value.password
             this.admin = value.admin
             this.enabled = value.enabled
             this.createdAt = value.createdAt

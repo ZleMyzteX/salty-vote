@@ -3,7 +3,6 @@
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
 	import { getEnrichedVoteApi, getVoteSubmissionApi, handleApiError } from '$lib/apiHelpers';
-	import { isAuthenticated, clearToken } from '$lib/auth';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
 	import type { VoteWithEnrichedAirbnbOptionsDto, VoteSubmissionDto, VoteSubmissionEntryDto } from '../../../generated/models';
 
@@ -30,11 +29,11 @@
 	let touchedItem: number | null = null;
 	let isDraggingFromHandle: boolean = false;
 
+	// Position editing state
+	let editingPositionForOption: number | null = null;
+	let positionInputValue: string = '';
+
 	onMount(() => {
-		if (!isAuthenticated()) {
-			goto('/login');
-			return;
-		}
 		loadVote();
 	});
 
@@ -99,11 +98,6 @@
 			}
 
 		} catch (err) {
-			if (err instanceof Response && err.status === 401) {
-				clearToken();
-				goto('/login');
-				return;
-			}
 			error = await handleApiError(err);
 		} finally {
 			loading = false;
@@ -244,6 +238,63 @@
 			newRankedOptions.push(optionId);
 			rankedOptions = newRankedOptions;
 		}
+	}
+
+	function startEditingPosition(optionId: number, currentIndex: number) {
+		editingPositionForOption = optionId;
+		positionInputValue = String(currentIndex + 1);
+	}
+
+	function handlePositionInput(event: Event) {
+		const input = event.target as HTMLInputElement;
+		// Only allow numeric characters
+		const numericValue = input.value.replace(/[^0-9]/g, '');
+		positionInputValue = numericValue;
+		input.value = numericValue;
+	}
+
+	function handlePositionKeydown(event: KeyboardEvent, optionId: number) {
+		if (event.key === 'Enter') {
+			applyPositionChange(optionId);
+		} else if (event.key === 'Escape') {
+			editingPositionForOption = null;
+			positionInputValue = '';
+		}
+	}
+
+	function applyPositionChange(optionId: number) {
+		const targetPosition = parseInt(positionInputValue);
+
+		if (isNaN(targetPosition) || targetPosition < 1 || targetPosition > rankedOptions.length) {
+			// Invalid position, cancel editing
+			editingPositionForOption = null;
+			positionInputValue = '';
+			return;
+		}
+
+		const currentIndex = rankedOptions.indexOf(optionId);
+		const targetIndex = targetPosition - 1;
+
+		if (currentIndex !== -1 && currentIndex !== targetIndex) {
+			const newRankedOptions = [...rankedOptions];
+			// Remove from current position
+			newRankedOptions.splice(currentIndex, 1);
+			// Insert at target position
+			newRankedOptions.splice(targetIndex, 0, optionId);
+			rankedOptions = newRankedOptions;
+		}
+
+		editingPositionForOption = null;
+		positionInputValue = '';
+	}
+
+	function handlePositionBlur(optionId: number) {
+		// Small delay to allow click events to fire
+		setTimeout(() => {
+			if (editingPositionForOption === optionId) {
+				applyPositionChange(optionId);
+			}
+		}, 150);
 	}
 
 	function handleBack() {
@@ -456,9 +507,29 @@
 										</button>
 									</div>
 
-									<div class="flex h-8 w-8 sm:h-10 sm:w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-sm sm:text-base font-bold text-white shadow-lg">
-										#{index + 1}
-									</div>
+									{#if editingPositionForOption === optionId}
+										<input
+											type="text"
+											inputmode="numeric"
+											pattern="[0-9]*"
+											min="1"
+											max={rankedOptions.length}
+											value={positionInputValue}
+											on:input={handlePositionInput}
+											on:keydown={(e) => handlePositionKeydown(e, optionId)}
+											on:blur={() => handlePositionBlur(optionId)}
+											class="flex h-10 w-10 sm:h-12 sm:w-12 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-400 to-purple-500 text-base sm:text-lg font-bold text-white shadow-lg text-center border-2 border-purple-400"
+											autofocus
+										/>
+									{:else}
+										<button
+											on:click={() => startEditingPosition(optionId, index)}
+											class="flex h-10 w-10 sm:h-12 sm:w-12 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-base sm:text-lg font-bold text-white shadow-lg hover:from-blue-400 hover:to-blue-500 transition-all hover:scale-110 cursor-pointer"
+											title="Click to enter position"
+										>
+											#{index + 1}
+										</button>
+									{/if}
 
 									<div class="flex-1 min-w-0">
 										<div class="flex items-start gap-2 flex-wrap mb-1">

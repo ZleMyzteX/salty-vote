@@ -1,101 +1,85 @@
 /**
- * Helper utilities for making authenticated API calls
- * Provides wrapper functions that inject Bearer tokens into requests
+ * Helper utilities for making API calls.
+ * Auth is handled by Authelia/Traefik — no Bearer tokens needed.
  */
 
-import { Configuration } from '../generated/runtime';
+import { Configuration } from "../generated/runtime";
 import {
-	AuthControllerApi,
-	UserControllerApi,
-	VoteCreationControllerApi,
-	VoteSubmissionControllerApi,
-	VoteCollaboratorControllerApi,
-	EnrichedVoteControllerApi
-} from '../generated/apis';
-import { getToken } from './auth';
+  UserControllerApi,
+  VoteCreationControllerApi,
+  VoteSubmissionControllerApi,
+  VoteCollaboratorControllerApi,
+  EnrichedVoteControllerApi,
+} from "../generated/apis";
 
 /**
  * Get the API base URL from environment variables
- * Falls back to '/api' for production (when Traefik is routing)
+ * Falls back to '' for production (same origin, Spring serves frontend)
  */
 export function getApiBaseUrl(): string {
-	return import.meta.env.VITE_API_BASE_URL || '';
+  return import.meta.env.VITE_API_BASE_URL || "";
 }
 
 /**
- * Creates API configuration with authentication headers
+ * Creates API configuration (no auth headers needed — handled by reverse proxy)
  */
-function getAuthConfig(): Configuration {
-	const token = getToken();
-	const apiBaseUrl = getApiBaseUrl();
-
-	return new Configuration({
-		basePath: apiBaseUrl,
-		headers: token ? {
-			'Authorization': `Bearer ${token}`
-		} : {}
-	});
+function getApiConfig(): Configuration {
+  return new Configuration({
+    basePath: getApiBaseUrl(),
+  });
 }
 
 /**
- * Creates an authenticated instance of AuthControllerApi
- */
-export function getAuthApi(): AuthControllerApi {
-	return new AuthControllerApi(getAuthConfig());
-}
-
-/**
- * Creates an authenticated instance of UserControllerApi
+ * Creates an instance of UserControllerApi
  */
 export function getUserApi(): UserControllerApi {
-	return new UserControllerApi(getAuthConfig());
+  return new UserControllerApi(getApiConfig());
 }
 
 /**
- * Creates an authenticated instance of VoteCreationControllerApi
+ * Creates an instance of VoteCreationControllerApi
  */
 export function getVoteApi(): VoteCreationControllerApi {
-	return new VoteCreationControllerApi(getAuthConfig());
+  return new VoteCreationControllerApi(getApiConfig());
 }
 
 /**
- * Creates an authenticated instance of VoteSubmissionControllerApi
+ * Creates an instance of VoteSubmissionControllerApi
  */
 export function getVoteSubmissionApi(): VoteSubmissionControllerApi {
-	return new VoteSubmissionControllerApi(getAuthConfig());
+  return new VoteSubmissionControllerApi(getApiConfig());
 }
 
 /**
- * Creates an authenticated instance of VoteCollaboratorControllerApi
+ * Creates an instance of VoteCollaboratorControllerApi
  */
 export function getVoteCollaboratorApi(): VoteCollaboratorControllerApi {
-	return new VoteCollaboratorControllerApi(getAuthConfig());
+  return new VoteCollaboratorControllerApi(getApiConfig());
 }
 
 /**
- * Creates an authenticated instance of EnrichedVoteControllerApi
+ * Creates an instance of EnrichedVoteControllerApi
  */
 export function getEnrichedVoteApi(): EnrichedVoteControllerApi {
-	return new EnrichedVoteControllerApi(getAuthConfig());
+  return new EnrichedVoteControllerApi(getApiConfig());
 }
 
 /**
  * Generic error handler for API calls
  */
 export async function handleApiError(error: unknown): Promise<string> {
-	if (error instanceof Response) {
-		try {
-			const errorData = await error.json();
-			return errorData.message || errorData.error || 'An error occurred';
-		} catch {
-			return error.statusText || 'An error occurred';
-		}
-	}
+  if (error instanceof Response) {
+    try {
+      const errorData = await error.json();
+      return errorData.message || errorData.error || "An error occurred";
+    } catch {
+      return error.statusText || "An error occurred";
+    }
+  }
 
-	if (error instanceof Error) {
-		return error.message;
-	}
+  if (error instanceof Error) {
+    return error.message;
+  }
 
-	return 'An unexpected error occurred';
+  return "An unexpected error occurred";
 }
-

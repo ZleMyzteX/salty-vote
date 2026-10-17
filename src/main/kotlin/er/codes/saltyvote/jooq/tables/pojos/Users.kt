@@ -17,7 +17,6 @@ data class Users(
     var uuid: UUID? = null,
     var email: String? = null,
     var username: String? = null,
-    var password: String? = null,
     var admin: Boolean? = null,
     var enabled: Boolean? = null,
     var createdAt: OffsetDateTime? = null,
@@ -50,12 +49,6 @@ data class Users(
                 return false
         }
         else if (this.username != o.username)
-            return false
-        if (this.password == null) {
-            if (o.password != null)
-                return false
-        }
-        else if (this.password != o.password)
             return false
         if (this.admin == null) {
             if (o.admin != null)
@@ -90,7 +83,6 @@ data class Users(
         result = prime * result + (if (this.uuid == null) 0 else this.uuid.hashCode())
         result = prime * result + (if (this.email == null) 0 else this.email.hashCode())
         result = prime * result + (if (this.username == null) 0 else this.username.hashCode())
-        result = prime * result + (if (this.password == null) 0 else this.password.hashCode())
         result = prime * result + (if (this.admin == null) 0 else this.admin.hashCode())
         result = prime * result + (if (this.enabled == null) 0 else this.enabled.hashCode())
         result = prime * result + (if (this.createdAt == null) 0 else this.createdAt.hashCode())
@@ -104,7 +96,6 @@ data class Users(
         sb.append(uuid)
         sb.append(", ").append(email)
         sb.append(", ").append(username)
-        sb.append(", ").append(password)
         sb.append(", ").append(admin)
         sb.append(", ").append(enabled)
         sb.append(", ").append(createdAt)

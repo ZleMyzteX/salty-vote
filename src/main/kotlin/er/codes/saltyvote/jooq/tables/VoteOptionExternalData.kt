@@ -123,7 +123,7 @@ open class VoteOptionExternalData(
      * The column
      * <code>public.vote_option_external_data.airbnb_picture_local_id</code>.
      */
-    val AIRBNB_PICTURE_LOCAL_ID: TableField<VoteOptionExternalDataRecord, Long?> = createField(DSL.name("airbnb_picture_local_id"), SQLDataType.BIGINT.nullable(false), this, "")
+    val AIRBNB_PICTURE_LOCAL_ID: TableField<VoteOptionExternalDataRecord, Long?> = createField(DSL.name("airbnb_picture_local_id"), SQLDataType.BIGINT, this, "")
 
     /**
      * The column <code>public.vote_option_external_data.raw_payload</code>.

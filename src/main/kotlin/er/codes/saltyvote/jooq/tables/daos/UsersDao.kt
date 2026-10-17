@@ -59,11 +59,6 @@ open class UsersDao(configuration: Configuration?) : AbstractSpringDAOImpl<Users
     fun fetchByEmail(vararg values: String): List<er.codes.saltyvote.jooq.tables.pojos.Users> = fetch(Users.USERS.EMAIL, *values)
 
     /**
-     * Fetch a unique record that has <code>email = value</code>
-     */
-    fun fetchOneByEmail(value: String): er.codes.saltyvote.jooq.tables.pojos.Users? = fetchOne(Users.USERS.EMAIL, value)
-
-    /**
      * Fetch records that have <code>username BETWEEN lowerInclusive AND
      * upperInclusive</code>
      */
@@ -78,17 +73,6 @@ open class UsersDao(configuration: Configuration?) : AbstractSpringDAOImpl<Users
      * Fetch a unique record that has <code>username = value</code>
      */
     fun fetchOneByUsername(value: String): er.codes.saltyvote.jooq.tables.pojos.Users? = fetchOne(Users.USERS.USERNAME, value)
-
-    /**
-     * Fetch records that have <code>password BETWEEN lowerInclusive AND
-     * upperInclusive</code>
-     */
-    fun fetchRangeOfPassword(lowerInclusive: String?, upperInclusive: String?): List<er.codes.saltyvote.jooq.tables.pojos.Users> = fetchRange(Users.USERS.PASSWORD, lowerInclusive, upperInclusive)
-
-    /**
-     * Fetch records that have <code>password IN (values)</code>
-     */
-    fun fetchByPassword(vararg values: String): List<er.codes.saltyvote.jooq.tables.pojos.Users> = fetch(Users.USERS.PASSWORD, *values)
 
     /**
      * Fetch records that have <code>admin BETWEEN lowerInclusive AND

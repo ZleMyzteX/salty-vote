@@ -11,22 +11,4 @@ data class UserDetailDto(
     val email: String,
     val username: String,
     val admin: Boolean,
-    val enabled: Boolean,
-)
-
-data class UserCreateRequestDto(
-    val email: String,
-    val username: String,
-    val password: String,
-)
-
-data class UserLoginRequestDto(
-    val username: String,
-    val password: String,
-)
-
-data class UserUpdateRequestDto(
-    val email: String?,
-    val username: String?,
-    val password: String?,
 )

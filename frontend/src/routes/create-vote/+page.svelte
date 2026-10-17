@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
 	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
-	import { isAuthenticated, clearToken } from '$lib/auth';
 	import type { CreateAirbnbVoteDto, AirbnbVoteOptionDto } from '../../generated/models';
 
 	// Vote option interface
@@ -25,22 +23,14 @@
 	let voteType: 'RANKING';
 	let allowMultiVote = false;
 	let allowAnonymousVote = false;
-	let options: VoteOption[] = [
-		createEmptyOption(),
-		createEmptyOption()
-	];
+	// Options are optional: others can add theirs later from the vote page
+	let options: VoteOption[] = [];
 
 	// UI state
 	let loading = false;
 	let error = '';
 	let success = false;
 	let createdVoteId: number | null = null;
-
-	onMount(() => {
-		if (!isAuthenticated()) {
-			goto('/login');
-		}
-	});
 
 	function createEmptyOption(): VoteOption {
 		return {
@@ -62,9 +52,7 @@
 	}
 
 	function removeOption(index: number) {
-		if (options.length > 2) {
-			options = options.filter((_, i) => i !== index);
-		}
+		options = options.filter((_, i) => i !== index);
 	}
 
 	/**
@@ -78,11 +66,12 @@
 			return false;
 		}
 
-		// Filter out empty options
-		const validOptions = options.filter(opt => opt.label.trim() && opt.airbnbLink.trim());
+		// Completely empty options are ignored; half-filled ones are an error
+		const filledOptions = options.filter(opt => opt.label.trim() || opt.airbnbLink.trim());
+		const validOptions = filledOptions.filter(opt => opt.label.trim() && opt.airbnbLink.trim());
 
-		if (validOptions.length < 2) {
-			error = 'At least 2 valid options are required (with label and Airbnb link)';
+		if (validOptions.length < filledOptions.length) {
+			error = 'Every option needs both a label and an Airbnb link (or remove it)';
 			return false;
 		}
 
@@ -163,21 +152,10 @@
 			}, 1500);
 
 		} catch (err) {
-			// If unauthorized, clear token and redirect to login
-			if (err instanceof Response && err.status === 401) {
-				clearToken();
-				goto('/login');
-				return;
-			}
 			error = await handleApiError(err);
 		} finally {
 			loading = false;
 		}
-	}
-
-	function handleLogout() {
-		clearToken();
-		goto('/');
 	}
 
 	function handleBack() {
@@ -195,21 +173,13 @@
 				</h1>
 				<p class="mt-1 text-gray-300">Compare vacation rentals and let others help decide</p>
 			</div>
-			<div class="flex gap-2">
-				<button
-					type="button"
-					on:click={handleBack}
-					class="rounded-xl border-2 border-gray-600 bg-gray-800/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-700/50"
-				>
-					← Back
-				</button>
-				<button
-					on:click={handleLogout}
-					class="rounded-xl border-2 border-gray-600 bg-gray-800/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-700/50"
-				>
-					Logout
-				</button>
-			</div>
+			<button
+				type="button"
+				on:click={handleBack}
+				class="rounded-xl border-2 border-gray-600 bg-gray-800/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-700/50"
+			>
+				← Back
+			</button>
 		</div>
 
 		<!-- Main Form Card -->
@@ -284,8 +254,8 @@
 				<div class="rounded-xl border-2 border-gray-700 bg-gray-700/20 p-6 backdrop-blur-sm">
 					<div class="mb-4 flex items-center justify-between">
 						<div>
-							<h3 class="text-lg font-bold text-white">Airbnb Options *</h3>
-							<p class="text-xs text-gray-400">Add at least 2 options for comparison</p>
+							<h3 class="text-lg font-bold text-white">Airbnb Options</h3>
+							<p class="text-xs text-gray-400">Optional: leave empty and let everyone add their own later</p>
 						</div>
 					</div>
 
@@ -294,16 +264,14 @@
 							<div class="rounded-xl border-2 border-gray-600 bg-gradient-to-br from-gray-800/60 to-gray-900/60 p-6 backdrop-blur-sm">
 								<div class="mb-4 flex items-center justify-between">
 									<h4 class="font-semibold text-white">Option {index + 1}</h4>
-									{#if options.length > 2}
-										<button
-											type="button"
-											on:click={() => removeOption(index)}
-											disabled={loading}
-											class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-red-700 disabled:opacity-50"
-										>
-											Remove
-										</button>
-									{/if}
+									<button
+										type="button"
+										on:click={() => removeOption(index)}
+										disabled={loading}
+										class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-red-700 disabled:opacity-50"
+									>
+										Remove
+									</button>
 								</div>
 
 								<div class="grid gap-4 md:grid-cols-2">

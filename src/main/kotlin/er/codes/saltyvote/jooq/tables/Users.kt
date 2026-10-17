@@ -6,7 +6,6 @@ package er.codes.saltyvote.jooq.tables
 
 import er.codes.saltyvote.jooq.Public
 import er.codes.saltyvote.jooq.keys.HISTORY__HISTORY_USER_ID_FKEY
-import er.codes.saltyvote.jooq.keys.UQ_USERS_EMAIL
 import er.codes.saltyvote.jooq.keys.UQ_USERS_USERNAME
 import er.codes.saltyvote.jooq.keys.USERS_PKEY
 import er.codes.saltyvote.jooq.keys.VOTES__VOTES_CREATOR_ID_FKEY
@@ -101,11 +100,6 @@ open class Users(
     val USERNAME: TableField<UsersRecord, String?> = createField(DSL.name("username"), SQLDataType.VARCHAR(50).nullable(false), this, "")
 
     /**
-     * The column <code>public.users.password</code>.
-     */
-    val PASSWORD: TableField<UsersRecord, String?> = createField(DSL.name("password"), SQLDataType.VARCHAR(500).nullable(false), this, "")
-
-    /**
      * The column <code>public.users.admin</code>.
      */
     val ADMIN: TableField<UsersRecord, Boolean?> = createField(DSL.name("admin"), SQLDataType.BOOLEAN.nullable(false), this, "")
@@ -158,7 +152,7 @@ open class Users(
     }
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getPrimaryKey(): UniqueKey<UsersRecord> = USERS_PKEY
-    override fun getUniqueKeys(): List<UniqueKey<UsersRecord>> = listOf(UQ_USERS_EMAIL, UQ_USERS_USERNAME)
+    override fun getUniqueKeys(): List<UniqueKey<UsersRecord>> = listOf(UQ_USERS_USERNAME)
 
     private lateinit var _history: HistoryPath
 

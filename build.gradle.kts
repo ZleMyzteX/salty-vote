@@ -1,14 +1,15 @@
+import com.github.gradle.node.npm.task.NpmTask
+
 plugins {
     kotlin("jvm") version "2.2.10"
     kotlin("plugin.spring") version "2.2.10"
     id("org.springframework.boot") version "3.5.7"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.graalvm.buildtools.native") version "0.10.6"
     id("com.diffplug.spotless") version "8.0.0"
     id("org.openapi.generator") version "7.16.0"
-    id("com.google.cloud.tools.jib") version "3.4.5"
     id("org.jooq.jooq-codegen-gradle") version "3.20.8"
     id("com.github.ben-manes.versions") version "0.53.0"
+    id("com.github.node-gradle.node") version "7.1.0"
     // TODO: remove
     kotlin("plugin.serialization") version "2.2.0"
 }
@@ -27,7 +28,6 @@ repositories {
     mavenCentral()
 }
 
-val jwtVer = "0.13.0"
 val jooqVer = "3.20.8"
 val springdocVer = "2.8.12"
 val kotlinLoggingVer = "7.0.13"
@@ -48,12 +48,6 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("io.github.oshai:kotlin-logging-jvm:$kotlinLoggingVer")
-
-    // jwt
-    implementation("io.jsonwebtoken:jjwt-root:$jwtVer")
-    implementation("io.jsonwebtoken:jjwt-api:$jwtVer")
-    implementation("io.jsonwebtoken:jjwt-impl:$jwtVer")
-    implementation("io.jsonwebtoken:jjwt-jackson:$jwtVer")
 
     // jooq
     implementation("org.jooq:jooq:$jooqVer")
@@ -95,16 +89,18 @@ spotless {
         ktlint()
     }
     typescript {
-        target("saltycasino-front/src/*.ts")
-        targetExclude("**/generated/**", "node_modules/**") // openapi generated code
+        target("frontend/src/**/*.ts")
+        targetExclude("**/generated/**", "node_modules/**")
         prettier()
     }
     css {
-        target("**/*.css")
+        target("frontend/*.css")
+        targetExclude("frontend/build/**", "frontend/node_modules/**", "src/main/resources/static/**")
         prettier()
     }
     yaml {
         target("**/*.yml", "**/*.yaml")
+        targetExclude("frontend/build/**", "frontend/node_modules/**")
         prettier()
     }
 }
@@ -113,6 +109,41 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
+}
+
+node {
+    version.set("22.16.0")
+    npmVersion.set("10.9.2")
+    download.set(true)
+    nodeProjectDir.set(file("${project.projectDir}/frontend"))
+}
+
+val skipFrontend = project.hasProperty("skipFrontend")
+
+tasks.register<NpmTask>("buildFrontend") {
+    dependsOn("npmInstall")
+    npmCommand.set(listOf("run", "build"))
+    inputs.dir("frontend/src")
+    outputs.dir("frontend/build")
+    onlyIf { !skipFrontend }
+}
+
+tasks.register<Copy>("copyFrontend") {
+    dependsOn("buildFrontend")
+    from("frontend/build")
+    into("${layout.buildDirectory.get()}/resources/main/static")
+    onlyIf { !skipFrontend }
+}
+
+tasks.named("processResources") {
+    if (!skipFrontend) {
+        dependsOn("copyFrontend")
+    }
+}
+
+tasks.named<Delete>("clean") {
+    delete("frontend/build")
+    delete("src/main/resources/static")
 }
 
 tasks.withType<Test> {
@@ -156,24 +187,4 @@ openApiGenerate {
     generatorName.set("typescript-fetch")
     inputSpec.set("$rootDir/src/main/resources/openapi-doc.json") // path to your OpenAPI spec
     outputDir.set("$rootDir/frontend/src/generated") // output directory
-}
-
-jib {
-    from {
-        image = "eclipse-temurin:21-jre-jammy"
-        platforms {
-            platform {
-                architecture = "arm64"
-                os = "linux"
-            }
-        }
-    }
-    to {
-        image = "localhost:5000/saltyvote-backend"
-    }
-    container {
-        mainClass = "er.codes.saltyvote.SaltyVoteApplicationKt"
-        ports = listOf("8080")
-    }
-    setAllowInsecureRegistries(true)
 }

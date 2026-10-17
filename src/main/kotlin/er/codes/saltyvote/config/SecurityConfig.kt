@@ -1,6 +1,5 @@
 package er.codes.saltyvote.config
 
-import er.codes.saltyvote.auth.jwt.JwtAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -15,7 +14,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @Configuration
 @EnableWebSecurity
 class SecurityConfig(
-    private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val remoteUserAuthFilter: RemoteUserAuthFilter,
 ) {
     @Bean
     fun corsConfigurationSource(): CorsConfigurationSource {
@@ -23,15 +22,12 @@ class SecurityConfig(
         configuration.allowedOriginPatterns =
             listOf(
                 "http*://localhost:5173",
-                "http*://127.0.0.1:5173",
-                "http*://192.168.*.*:5173",
+                "http*://localhost:*",
                 "https://vote.saltybots.com",
-                "http*://sv-frontend.localhost",
-            ) // TODO: Adjust to actual domain
+            )
         configuration.allowedMethods = listOf("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS")
         configuration.allowedHeaders = listOf("*")
         configuration.allowCredentials = true
-        configuration.exposedHeaders = listOf("Authorization")
 
         val source = UrlBasedCorsConfigurationSource()
         source.registerCorsConfiguration("/**", configuration)
@@ -45,17 +41,13 @@ class SecurityConfig(
             .cors { it.configurationSource(corsConfigurationSource()) }
             .authorizeHttpRequests { auth ->
                 auth
-                    .requestMatchers("/actuator/prometheus") // different port
+                    .requestMatchers("/actuator/health", "/api/dev-mode")
                     .permitAll()
-                    .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/gate")
-                    .permitAll()
-                    .requestMatchers("/actuator/health")
-                    .permitAll()
-                    .requestMatchers("/swagger-ui/**", "/v3/api-docs*/**")
-                    .permitAll()
-                    .anyRequest()
+                    .requestMatchers("/api/**")
                     .authenticated()
+                    .anyRequest()
+                    .permitAll()
             }.sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
+            .addFilterBefore(remoteUserAuthFilter, UsernamePasswordAuthenticationFilter::class.java)
             .build()
 }

@@ -1,0 +1,14 @@
+.git
+.gradle
+.idea
+.kotlin
+build
+frontend/node_modules
+frontend/.svelte-kit
+frontend/build
+frontend/.env
+frontend/.env.*
+airbnbPics
+config
+bin
+*.md

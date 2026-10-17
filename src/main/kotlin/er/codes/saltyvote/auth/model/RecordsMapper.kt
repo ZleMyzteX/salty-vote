@@ -7,7 +7,5 @@ fun UsersRecord.toEntity() =
         id = this.uuid!!,
         email = this.email!!,
         username = this.username!!,
-        passwordHash = this.password!!,
         admin = this.admin!!,
-        enabled = this.enabled!!,
     )

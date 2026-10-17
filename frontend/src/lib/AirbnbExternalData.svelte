@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { AirbnbExternalDataDto } from '../generated/models';
 	import { getApiBaseUrl } from './apiHelpers';
-	import { getToken } from './auth';
 	import { onMount, onDestroy } from 'svelte';
 
 	export let externalData: AirbnbExternalDataDto | null | undefined;
@@ -69,13 +68,9 @@
 		currentFetchController = controller;
 
 		try {
-			const token = getToken();
 			const url = `${getApiBaseUrl()}/api/v1/votes/airbnb/enriched/options/${optionId}/picture`;
 
 			const response = await fetch(url, {
-				headers: token ? {
-					'Authorization': `Bearer ${token}`
-				} : {},
 				signal: controller.signal
 			});
 

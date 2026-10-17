@@ -38,7 +38,6 @@ import org.jooq.impl.QOM.ForeignKeyRule
 
 val HISTORY_PKEY: UniqueKey<HistoryRecord> = Internal.createUniqueKey(History.HISTORY, DSL.name("history_pkey"), arrayOf(History.HISTORY.ID), true)
 val LOCAL_PICTURE_STORE_PKEY: UniqueKey<LocalPictureStoreRecord> = Internal.createUniqueKey(LocalPictureStore.LOCAL_PICTURE_STORE, DSL.name("local_picture_store_pkey"), arrayOf(LocalPictureStore.LOCAL_PICTURE_STORE.ID), true)
-val UQ_USERS_EMAIL: UniqueKey<UsersRecord> = Internal.createUniqueKey(Users.USERS, DSL.name("uq_users_email"), arrayOf(Users.USERS.EMAIL), true)
 val UQ_USERS_USERNAME: UniqueKey<UsersRecord> = Internal.createUniqueKey(Users.USERS, DSL.name("uq_users_username"), arrayOf(Users.USERS.USERNAME), true)
 val USERS_PKEY: UniqueKey<UsersRecord> = Internal.createUniqueKey(Users.USERS, DSL.name("users_pkey"), arrayOf(Users.USERS.UUID), true)
 val UQ_VOTE_COLLABORATOR: UniqueKey<VoteCollaboratorsRecord> = Internal.createUniqueKey(VoteCollaborators.VOTE_COLLABORATORS, DSL.name("uq_vote_collaborator"), arrayOf(VoteCollaborators.VOTE_COLLABORATORS.VOTE_ID, VoteCollaborators.VOTE_COLLABORATORS.USER_ID), true)

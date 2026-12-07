@@ -146,4 +146,15 @@ open class VotesDao(configuration: Configuration?) : AbstractSpringDAOImpl<Votes
      * Fetch records that have <code>updated_at IN (values)</code>
      */
     fun fetchByUpdatedAt(vararg values: OffsetDateTime): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetch(Votes.VOTES.UPDATED_AT, *values)
+
+    /**
+     * Fetch records that have <code>community BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfCommunity(lowerInclusive: Boolean?, upperInclusive: Boolean?): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetchRange(Votes.VOTES.COMMUNITY, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>community IN (values)</code>
+     */
+    fun fetchByCommunity(vararg values: Boolean): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetch(Votes.VOTES.COMMUNITY, *values.toTypedArray())
 }

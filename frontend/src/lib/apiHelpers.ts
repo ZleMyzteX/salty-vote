@@ -3,7 +3,7 @@
  * Auth is handled by Authelia/Traefik — no Bearer tokens needed.
  */
 
-import { Configuration } from "../generated/runtime";
+import { Configuration, ResponseError } from "../generated/runtime";
 import {
   UserControllerApi,
   VoteCreationControllerApi,
@@ -68,6 +68,11 @@ export function getEnrichedVoteApi(): EnrichedVoteControllerApi {
  * Generic error handler for API calls
  */
 export async function handleApiError(error: unknown): Promise<string> {
+  // The generated client wraps non-2xx responses in a ResponseError
+  if (error instanceof ResponseError) {
+    error = error.response;
+  }
+
   if (error instanceof Response) {
     try {
       const errorData = await error.json();

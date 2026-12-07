@@ -11,11 +11,6 @@
             "description": "Generated server url"
         }
     ],
-    "security": [
-        {
-            "Bearer Authentication": []
-        }
-    ],
     "paths": {
         "/api/v1/votes/airbnb/{voteId}": {
             "get": {
@@ -342,6 +337,40 @@
                 }
             }
         },
+        "/api/v1/votes/airbnb/{voteId}/options/{optionId}/rescrape": {
+            "post": {
+                "tags": [
+                    "vote-creation-controller"
+                ],
+                "operationId": "rescrapeVoteOption",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {}
+                    }
+                }
+            }
+        },
         "/api/v1/votes/airbnb/{voteId}/options": {
             "post": {
                 "tags": [
@@ -380,116 +409,6 @@
                                         "type": "integer",
                                         "format": "int64"
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/auth/register": {
-            "post": {
-                "tags": [
-                    "auth-controller"
-                ],
-                "operationId": "registerNewUser",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UserCreateRequestDto"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/auth/refresh": {
-            "post": {
-                "tags": [
-                    "auth-controller"
-                ],
-                "operationId": "refreshToken",
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/auth/login": {
-            "post": {
-                "tags": [
-                    "auth-controller"
-                ],
-                "operationId": "login",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UserLoginRequestDto"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/auth/gate": {
-            "post": {
-                "tags": [
-                    "auth-controller"
-                ],
-                "operationId": "passGate",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/GatePasswordDto"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {
-                            "*/*": {
-                                "schema": {
-                                    "type": "string"
                                 }
                             }
                         }
@@ -1038,6 +957,9 @@
                     "done": {
                         "type": "boolean"
                     },
+                    "communityVote": {
+                        "type": "boolean"
+                    },
                     "options": {
                         "type": "array",
                         "items": {
@@ -1048,6 +970,7 @@
                 "required": [
                     "allowAnonymousVote",
                     "allowMultiVote",
+                    "communityVote",
                     "done",
                     "options",
                     "title",
@@ -1086,6 +1009,9 @@
                     "airbnbPrice": {
                         "type": "number",
                         "format": "float"
+                    },
+                    "airbnbLink": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -1173,51 +1099,6 @@
                 },
                 "required": [
                     "optionId"
-                ]
-            },
-            "UserCreateRequestDto": {
-                "type": "object",
-                "properties": {
-                    "email": {
-                        "type": "string"
-                    },
-                    "username": {
-                        "type": "string"
-                    },
-                    "password": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "email",
-                    "password",
-                    "username"
-                ]
-            },
-            "UserLoginRequestDto": {
-                "type": "object",
-                "properties": {
-                    "username": {
-                        "type": "string"
-                    },
-                    "password": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "password",
-                    "username"
-                ]
-            },
-            "GatePasswordDto": {
-                "type": "object",
-                "properties": {
-                    "password": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "password"
                 ]
             },
             "VoteSubmissionResponseDto": {
@@ -1436,10 +1317,21 @@
                     },
                     "data": {
                         "$ref": "#/components/schemas/AirbnbVoteOptionData"
+                    },
+                    "isMine": {
+                        "type": "boolean"
+                    },
+                    "canEdit": {
+                        "type": "boolean"
+                    },
+                    "createdByUsername": {
+                        "type": "string"
                     }
                 },
                 "required": [
+                    "canEdit",
                     "id",
+                    "isMine",
                     "label"
                 ]
             },
@@ -1478,6 +1370,12 @@
                     "isCollaborator": {
                         "type": "boolean"
                     },
+                    "communityVote": {
+                        "type": "boolean"
+                    },
+                    "canAddOptions": {
+                        "type": "boolean"
+                    },
                     "options": {
                         "type": "array",
                         "items": {
@@ -1488,6 +1386,8 @@
                 "required": [
                     "allowAnonymousVote",
                     "allowMultiVote",
+                    "canAddOptions",
+                    "communityVote",
                     "done",
                     "id",
                     "isCollaborator",
@@ -1565,10 +1465,21 @@
                     },
                     "externalData": {
                         "$ref": "#/components/schemas/AirbnbExternalDataDto"
+                    },
+                    "isMine": {
+                        "type": "boolean"
+                    },
+                    "canEdit": {
+                        "type": "boolean"
+                    },
+                    "createdByUsername": {
+                        "type": "string"
                     }
                 },
                 "required": [
+                    "canEdit",
                     "id",
+                    "isMine",
                     "label"
                 ]
             },
@@ -1607,6 +1518,12 @@
                     "isCollaborator": {
                         "type": "boolean"
                     },
+                    "communityVote": {
+                        "type": "boolean"
+                    },
+                    "canAddOptions": {
+                        "type": "boolean"
+                    },
                     "options": {
                         "type": "array",
                         "items": {
@@ -1617,6 +1534,8 @@
                 "required": [
                     "allowAnonymousVote",
                     "allowMultiVote",
+                    "canAddOptions",
+                    "communityVote",
                     "done",
                     "id",
                     "isCollaborator",
@@ -1659,15 +1578,11 @@
                     },
                     "admin": {
                         "type": "boolean"
-                    },
-                    "enabled": {
-                        "type": "boolean"
                     }
                 },
                 "required": [
                     "admin",
                     "email",
-                    "enabled",
                     "id",
                     "username"
                 ]

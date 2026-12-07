@@ -2,8 +2,10 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
-	import { getEnrichedVoteApi, getVoteSubmissionApi, handleApiError } from '$lib/apiHelpers';
+	import { getEnrichedVoteApi, getVoteApi, getVoteSubmissionApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import OptionForm from '$lib/OptionForm.svelte';
+	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import type { VoteWithEnrichedAirbnbOptionsDto, VoteSubmissionDto, VoteSubmissionEntryDto } from '../../../generated/models';
 
 	// Get vote ID from URL
@@ -32,6 +34,14 @@
 	// Position editing state
 	let editingPositionForOption: number | null = null;
 	let positionInputValue: string = '';
+
+	// Community entries: add / edit state
+	let showAddEntry = false;
+	let addingEntry = false;
+	let addEntryError = '';
+	let editingOptionId: number | null = null;
+	let updatingEntry = false;
+	let editEntryError = '';
 
 	onMount(() => {
 		loadVote();
@@ -66,9 +76,9 @@
 					);
 
 					// Identify new options (in current vote but not in previous submission)
-					newOptionIds = new Set(
-						Array.from(currentOptionIds).filter(id => !previouslyRankedIds.has(id))
-					);
+					const ownOptionIds = new Set(vote.options.filter(o => o.isMine).map(o => o.id));
+					const unrankedIds = Array.from(currentOptionIds).filter(id => !previouslyRankedIds.has(id));
+					newOptionIds = new Set(unrankedIds.filter(id => !ownOptionIds.has(id)));
 
 					// Build ranked options list - filter out deleted entries, keep existing order
 					const validPreviouslyRanked = existingSubmission.entries
@@ -76,8 +86,8 @@
 						.sort((a, b) => (a.rank || 0) - (b.rank || 0))
 						.map(e => e.optionId);
 
-					// Append new options at the end (highlighted as NEW)
-					rankedOptions = [...validPreviouslyRanked, ...Array.from(newOptionIds)];
+					// Append new options at the end (others' highlighted as NEW)
+					rankedOptions = [...validPreviouslyRanked, ...unrankedIds];
 
 				} else {
 					// For simple votes, handle removed options gracefully
@@ -101,6 +111,97 @@
 			error = await handleApiError(err);
 		} finally {
 			loading = false;
+		}
+	}
+
+	/**
+	 * Re-fetches the vote after adding/editing/deleting an entry without losing the
+	 * in-progress ranking or selection: keeps the local order, drops deleted options
+	 * and appends new ones at the end.
+	 */
+	async function refreshOptions() {
+		if (!vote) return;
+
+		const fresh = await getEnrichedVoteApi().getEnrichedAirbnbVote({ voteId });
+		const freshIds = new Set(fresh.options.map(o => o.id));
+		const knownIds = new Set(vote.options.map(o => o.id));
+
+		// Keep the current display order (the backend shuffles on every fetch)
+		const previousOrder = vote.options.map(o => o.id).filter(id => freshIds.has(id));
+		const addedOptions = fresh.options.filter(o => !knownIds.has(o.id));
+		const byId = new Map(fresh.options.map(o => [o.id, o]));
+		fresh.options = [...previousOrder.map(id => byId.get(id)!), ...addedOptions];
+
+		rankedOptions = [
+			...rankedOptions.filter(id => freshIds.has(id)),
+			...addedOptions.map(o => o.id).filter(id => !rankedOptions.includes(id))
+		];
+		newOptionIds = new Set([
+			...Array.from(newOptionIds).filter(id => freshIds.has(id)),
+			...addedOptions.filter(o => !o.isMine).map(o => o.id)
+		]);
+		selections = new Set(Array.from(selections).filter(id => freshIds.has(id)));
+
+		vote = fresh;
+	}
+
+	async function handleAddEntry(values: OptionFormValues) {
+		addingEntry = true;
+		addEntryError = '';
+
+		try {
+			await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
+			await refreshOptions();
+			showAddEntry = false;
+		} catch (err) {
+			addEntryError = await handleApiError(err);
+		} finally {
+			addingEntry = false;
+		}
+	}
+
+	function startEditEntry(optionId: number) {
+		editingOptionId = optionId;
+		editEntryError = '';
+		showAddEntry = false;
+	}
+
+	function cancelEditEntry() {
+		editingOptionId = null;
+		editEntryError = '';
+	}
+
+	async function handleUpdateEntry(values: OptionFormValues) {
+		if (editingOptionId === null) return;
+
+		updatingEntry = true;
+		editEntryError = '';
+
+		try {
+			await getVoteApi().updateVoteOption({
+				voteId,
+				optionId: editingOptionId,
+				updateVoteOptionDto: toUpdateDto(values)
+			});
+			await refreshOptions();
+			cancelEditEntry();
+		} catch (err) {
+			editEntryError = await handleApiError(err);
+		} finally {
+			updatingEntry = false;
+		}
+	}
+
+	async function handleDeleteEntry(optionId: number) {
+		if (!confirm('Are you sure you want to delete this entry?')) {
+			return;
+		}
+
+		try {
+			await getVoteApi().deleteVoteOption({ voteId, optionId });
+			await refreshOptions();
+		} catch (err) {
+			alert(await handleApiError(err));
 		}
 	}
 
@@ -439,6 +540,37 @@
 			{/if}
 
 			<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 sm:p-6 md:p-8 shadow-2xl backdrop-blur-sm">
+				{#if vote.communityVote || vote.canAddOptions}
+					<div class="mb-4 sm:mb-6">
+						{#if vote.communityVote}
+							<div class="mb-3 rounded-lg border-2 border-emerald-700 bg-emerald-900/20 p-3">
+								<p class="text-xs sm:text-sm text-emerald-300">
+									🤝 Everyone can add entries. You can only edit your own (highlighted).
+								</p>
+							</div>
+						{/if}
+						{#if showAddEntry}
+							<div class="rounded-xl border-2 border-emerald-600 bg-gray-700/30 p-3 sm:p-4 backdrop-blur-sm">
+								<OptionForm
+									title="Add your entry"
+									submitLabel="Add Entry"
+									submitting={addingEntry}
+									error={addEntryError}
+									onSubmit={handleAddEntry}
+									onCancel={() => (showAddEntry = false)}
+								/>
+							</div>
+						{:else if vote.canAddOptions}
+							<button
+								on:click={() => { showAddEntry = true; addEntryError = ''; editingOptionId = null; }}
+								class="w-full rounded-xl border-2 border-dashed border-emerald-600 bg-emerald-600/10 px-4 py-3 text-sm sm:text-base font-bold text-emerald-300 transition-all hover:bg-emerald-600/20"
+							>
+								+ Add your entry
+							</button>
+						{/if}
+					</div>
+				{/if}
+
 				{#if vote.voteType === 'RANKING'}
 					<div class="mb-4 sm:mb-6">
 						<h2 class="mb-2 text-lg sm:text-xl font-bold text-white">Rank Your Preferences</h2>
@@ -459,8 +591,9 @@
 							{@const option = vote.options.find(o => o.id === optionId)}
 							{@const isNewOption = newOptionIds.has(optionId)}
 							{#if option}
+								{@const isEditing = editingOptionId === optionId}
 								<div
-									draggable="true"
+									draggable={!isEditing}
 									on:dragstart={() => handleDragStart(optionId)}
 									on:dragover={(e) => handleDragOver(e, optionId)}
 									on:dragend={handleDragEnd}
@@ -468,7 +601,7 @@
 									on:touchmove={handleTouchMove}
 									on:touchend={handleTouchEnd}
 									data-option-id={optionId}
-									class="flex items-start gap-2 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 backdrop-blur-sm transition-all hover:shadow-lg {isNewOption ? 'border-yellow-500 bg-gradient-to-br from-yellow-900/40 to-yellow-800/30 hover:border-yellow-400 shadow-yellow-500/20' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-blue-500'}"
+									class="flex items-start gap-2 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 backdrop-blur-sm transition-all hover:shadow-lg {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/40 to-gray-800/40 hover:border-emerald-400 shadow-emerald-500/20' : isNewOption ? 'border-yellow-500 bg-gradient-to-br from-yellow-900/40 to-yellow-800/30 hover:border-yellow-400 shadow-yellow-500/20' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-blue-500'}"
 									class:opacity-50={draggedItem === optionId && !isDraggingFromHandle}
 									class:scale-105={touchedItem === optionId && isDraggingFromHandle}
 									class:shadow-blue-500={touchedItem === optionId && isDraggingFromHandle && !isNewOption}
@@ -532,14 +665,50 @@
 									{/if}
 
 									<div class="flex-1 min-w-0">
+										{#if isEditing}
+											<OptionForm
+												title="Edit your entry"
+												submitLabel="Save"
+												initial={optionToValues(option)}
+												submitting={updatingEntry}
+												error={editEntryError}
+												onSubmit={handleUpdateEntry}
+												onCancel={cancelEditEntry}
+											/>
+										{:else}
 										<div class="flex items-start gap-2 flex-wrap mb-1">
 											<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
-											{#if isNewOption}
+											{#if option.isMine}
+												<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white shadow-md">
+													Your entry
+												</span>
+											{:else if isNewOption}
 												<span class="inline-flex items-center gap-1 rounded-full bg-yellow-600 px-2 py-0.5 text-xs font-bold text-white shadow-md animate-pulse">
 													✨ NEW
 												</span>
 											{/if}
+											{#if option.canEdit}
+												<span class="ml-auto flex gap-1">
+													<button
+														on:click={() => startEditEntry(optionId)}
+														class="rounded-lg bg-blue-600 px-2 py-1 text-xs font-semibold text-white transition-all hover:bg-blue-700"
+														title="Edit entry"
+													>
+														✏️
+													</button>
+													<button
+														on:click={() => handleDeleteEntry(optionId)}
+														class="rounded-lg bg-red-600 px-2 py-1 text-xs font-semibold text-white transition-all hover:bg-red-700"
+														title="Delete entry"
+													>
+														🗑️
+													</button>
+												</span>
+											{/if}
 										</div>
+										{#if option.createdByUsername}
+											<p class="mb-1 text-xs text-gray-400">added by {option.createdByUsername}</p>
+										{/if}
 										{#if option.data}
 											<div class="mt-1 space-y-1 text-xs sm:text-sm text-gray-300">
 												{#if option.data.description}
@@ -582,8 +751,9 @@
 												{/if}
 											</div>
 										{/if}
-									<!-- External Airbnb Data -->
+										<!-- External Airbnb Data -->
 										<AirbnbExternalData externalData={option.externalData} optionId={option.id} />
+										{/if}
 									</div>
 
 									<div
@@ -627,7 +797,15 @@
 									</div>
 
 									<div class="flex-1 min-w-0">
-										<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
+										<div class="flex items-start gap-2 flex-wrap">
+											<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
+											{#if option.isMine}
+												<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
+											{/if}
+										</div>
+										{#if option.createdByUsername}
+											<p class="text-xs text-gray-400">added by {option.createdByUsername}</p>
+										{/if}
 										{#if option.data}
 											<div class="mt-1 space-y-1 text-xs sm:text-sm text-gray-300">
 												{#if option.data.description}

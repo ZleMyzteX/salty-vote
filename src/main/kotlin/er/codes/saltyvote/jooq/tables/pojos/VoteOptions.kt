@@ -6,6 +6,7 @@ package er.codes.saltyvote.jooq.tables.pojos
 
 import java.io.Serializable
 import java.time.OffsetDateTime
+import java.util.UUID
 
 import org.jooq.JSONB
 
@@ -19,7 +20,8 @@ data class VoteOptions(
     var voteId: Long? = null,
     var label: String? = null,
     var `data`: JSONB? = null,
-    var createdAt: OffsetDateTime? = null
+    var createdAt: OffsetDateTime? = null,
+    var createdBy: UUID? = null
 ): Serializable {
 
 
@@ -61,6 +63,12 @@ data class VoteOptions(
         }
         else if (this.createdAt != o.createdAt)
             return false
+        if (this.createdBy == null) {
+            if (o.createdBy != null)
+                return false
+        }
+        else if (this.createdBy != o.createdBy)
+            return false
         return true
     }
 
@@ -72,6 +80,7 @@ data class VoteOptions(
         result = prime * result + (if (this.label == null) 0 else this.label.hashCode())
         result = prime * result + (if (this.`data` == null) 0 else this.`data`.hashCode())
         result = prime * result + (if (this.createdAt == null) 0 else this.createdAt.hashCode())
+        result = prime * result + (if (this.createdBy == null) 0 else this.createdBy.hashCode())
         return result
     }
 
@@ -83,6 +92,7 @@ data class VoteOptions(
         sb.append(", ").append(label)
         sb.append(", ").append(`data`)
         sb.append(", ").append(createdAt)
+        sb.append(", ").append(createdBy)
 
         sb.append(")")
         return sb.toString()

@@ -23,6 +23,8 @@
 	let voteType: 'RANKING';
 	let allowMultiVote = false;
 	let allowAnonymousVote = false;
+	// Community votes: everyone can add (and edit) their own entries
+	let communityVote = true;
 	// Options are optional: others can add theirs later from the vote page
 	let options: VoteOption[] = [];
 
@@ -134,6 +136,7 @@
 				voteType,
 				allowMultiVote,
 				allowAnonymousVote,
+				communityVote,
 				done: false,
 				options: validOptions
 			};
@@ -248,6 +251,22 @@
 							<option value="RANKING">Ranking Vote</option>
 						</select>
 					</div>
+
+					<!-- Community Vote -->
+					<div class="flex items-center">
+						<label class="flex cursor-pointer items-start">
+							<input
+								type="checkbox"
+								bind:checked={communityVote}
+								disabled={loading}
+								class="mt-1 h-4 w-4 cursor-pointer rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500"
+							/>
+							<span class="ml-3">
+								<span class="block text-sm font-semibold text-gray-300">Community vote</span>
+								<span class="block text-xs text-gray-400">Everyone can add their own entries; you can edit all</span>
+							</span>
+						</label>
+					</div>
 				</div>
 
 				<!-- Airbnb Options Section -->
@@ -255,7 +274,9 @@
 					<div class="mb-4 flex items-center justify-between">
 						<div>
 							<h3 class="text-lg font-bold text-white">Airbnb Options</h3>
-							<p class="text-xs text-gray-400">Optional: leave empty and let everyone add their own later</p>
+							<p class="text-xs text-gray-400">
+								{communityVote ? 'Optional: leave empty and let everyone add their own later' : 'Optional: you and your collaborators can add more later'}
+							</p>
 						</div>
 					</div>
 

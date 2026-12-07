@@ -11,6 +11,7 @@ import er.codes.saltyvote.scrape.scrapers.ScraperStrategy
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jooq.JSONB
 import org.springframework.stereotype.Service
+import java.io.File
 
 @Service
 class ScrapeService(
@@ -54,7 +55,7 @@ class ScrapeService(
                     null
                 }
 
-            voteOptionExternalDataDao.insert(
+            replaceExternalData(
                 VoteOptionExternalData(
                     voteOptionId = target.voteOptionId,
                     sourceUrl = target.targetUrl,
@@ -81,6 +82,22 @@ class ScrapeService(
         }
     }
 
+    // Synchronized because a manual refresh can overlap with the retry scheduler
+    @Synchronized
+    private fun replaceExternalData(newData: VoteOptionExternalData) {
+        val previous = voteOptionExternalDataDao.fetchByVoteOptionId(newData.voteOptionId!!)
+        voteOptionExternalDataDao.insert(newData)
+        voteOptionExternalDataDao.delete(previous)
+    }
+
+    /**
+     * The picture files do not survive a redeploy, so the database reference alone is not enough
+     */
+    fun hasPictureFile(externalData: VoteOptionExternalData): Boolean =
+        externalData.airbnbPictureLocalId
+            ?.let { pictureStoreDao.fetchOneById(it)?.localPath }
+            ?.let { File(it).isFile } ?: false
+
     fun retryPictureDownload(voteOptionId: Long): ScrapeResult {
         try {
             // Fetch existing external data
@@ -91,7 +108,7 @@ class ScrapeService(
                 return ScrapeResult.failure("No external data found for this vote option")
             }
 
-            if (externalData.airbnbPictureLocalId != null) {
+            if (hasPictureFile(externalData)) {
                 log.info {
                     "Vote option $voteOptionId already has a picture (ID: ${externalData.airbnbPictureLocalId})"
                 }

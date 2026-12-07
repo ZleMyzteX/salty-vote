@@ -22,6 +22,10 @@ data class AirbnbVoteOptionEnrichedDto(
     val label: String,
     val data: AirbnbVoteOptionData?,
     val externalData: AirbnbExternalDataDto?,
+    val isMine: Boolean,
+    val canEdit: Boolean,
+    // Only filled for managers (creator/collaborators)
+    val createdByUsername: String?,
 )
 
 /**
@@ -37,5 +41,7 @@ data class VoteWithEnrichedAirbnbOptionsDto(
     val done: Boolean,
     val isCreator: Boolean,
     val isCollaborator: Boolean,
+    val communityVote: Boolean,
+    val canAddOptions: Boolean,
     val options: List<AirbnbVoteOptionEnrichedDto>,
 )

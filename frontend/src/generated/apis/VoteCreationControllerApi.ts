@@ -64,6 +64,11 @@ export interface MarkVoteAsDoneRequest {
     done: boolean;
 }
 
+export interface RescrapeVoteOptionRequest {
+    voteId: number;
+    optionId: number;
+}
+
 export interface UpdateAirbnbVoteRequest {
     voteId: number;
     createAirbnbVoteDto: CreateAirbnbVoteDto;
@@ -397,6 +402,48 @@ export class VoteCreationControllerApi extends runtime.BaseAPI {
      */
     async markVoteAsDone(requestParameters: MarkVoteAsDoneRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.markVoteAsDoneRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
+    async rescrapeVoteOptionRaw(requestParameters: RescrapeVoteOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['voteId'] == null) {
+            throw new runtime.RequiredError(
+                'voteId',
+                'Required parameter "voteId" was null or undefined when calling rescrapeVoteOption().'
+            );
+        }
+
+        if (requestParameters['optionId'] == null) {
+            throw new runtime.RequiredError(
+                'optionId',
+                'Required parameter "optionId" was null or undefined when calling rescrapeVoteOption().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/api/v1/votes/airbnb/{voteId}/options/{optionId}/rescrape`;
+        urlPath = urlPath.replace(`{${"voteId"}}`, encodeURIComponent(String(requestParameters['voteId'])));
+        urlPath = urlPath.replace(`{${"optionId"}}`, encodeURIComponent(String(requestParameters['optionId'])));
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async rescrapeVoteOption(requestParameters: RescrapeVoteOptionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.rescrapeVoteOptionRaw(requestParameters, initOverrides);
     }
 
     /**

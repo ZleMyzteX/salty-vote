@@ -2,8 +2,11 @@ package er.codes.saltyvote.vote.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import er.codes.saltyvote.auth.model.UserEntity
+import er.codes.saltyvote.auth.repository.UserDao
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
+import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
+import er.codes.saltyvote.jooq.tables.pojos.Votes
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionData
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionEnrichedDto
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionResponseDto
@@ -15,6 +18,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 @Service
 class VoteReadService(
@@ -23,17 +27,16 @@ class VoteReadService(
     private val objectMapper: ObjectMapper,
     private val voteCollaboratorService: VoteCollaboratorService,
     private val voteExternalDataService: VoteExternalDataService,
+    private val userDao: UserDao,
 ) {
     fun getAirbnbVoteById(voteId: Long): VoteWithAirbnbOptionsDto {
         val vote =
             voteDao.fetchOneById(voteId)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Vote not found")
 
-        val currentUser = getCurrentUser()
-        val isCreator = vote.creatorId == currentUser?.id
-        val isCollaborator = currentUser?.let { voteCollaboratorService.isCollaborator(voteId, it.id) } ?: false
-
+        val access = getAccess(vote)
         val options = voteOptionsDao.fetchByVoteId(voteId)
+        val usernames = access.creatorUsernames(options)
 
         return VoteWithAirbnbOptionsDto(
             id = vote.id!!,
@@ -43,8 +46,10 @@ class VoteReadService(
             allowMultiVote = vote.allowMulti!!,
             allowAnonymousVote = vote.allowAnonymous!!,
             done = vote.done!!,
-            isCreator = isCreator,
-            isCollaborator = isCollaborator,
+            isCreator = access.isCreator,
+            isCollaborator = access.isCollaborator,
+            communityVote = vote.community == true,
+            canAddOptions = access.canAddOptions,
             options =
                 options.map { option ->
                     val airbnbData =
@@ -55,6 +60,9 @@ class VoteReadService(
                         id = option.id!!,
                         label = option.label!!,
                         data = airbnbData,
+                        isMine = access.isMine(option),
+                        canEdit = access.canEdit(option),
+                        createdByUsername = usernames[option.createdBy],
                     )
                 },
         )
@@ -68,18 +76,16 @@ class VoteReadService(
             voteDao.fetchOneById(voteId)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Vote not found")
 
-        val currentUser = getCurrentUser()
-        val isCreator = vote.creatorId == currentUser?.id
-        val isCollaborator = currentUser?.let { voteCollaboratorService.isCollaborator(voteId, it.id) } ?: false
-
+        val access = getAccess(vote)
         val options = voteOptionsDao.fetchByVoteId(voteId)
+        val usernames = access.creatorUsernames(options)
         val optionIds = options.mapNotNull { it.id }
 
         // Fetch all external data in one go
         val externalDataMap = voteExternalDataService.getExternalDataForOptions(optionIds)
 
         // Shuffle options for random ordering when voting (not for creators/collaborators who are managing)
-        val displayOptions = if (!isCreator && !isCollaborator) options.shuffled() else options
+        val displayOptions = if (!access.isManager) options.shuffled() else options
 
         return VoteWithEnrichedAirbnbOptionsDto(
             id = vote.id!!,
@@ -89,8 +95,10 @@ class VoteReadService(
             allowMultiVote = vote.allowMulti!!,
             allowAnonymousVote = vote.allowAnonymous!!,
             done = vote.done!!,
-            isCreator = isCreator,
-            isCollaborator = isCollaborator,
+            isCreator = access.isCreator,
+            isCollaborator = access.isCollaborator,
+            communityVote = vote.community == true,
+            canAddOptions = access.canAddOptions,
             options =
                 displayOptions.map { option ->
                     val airbnbData =
@@ -102,6 +110,9 @@ class VoteReadService(
                         label = option.label!!,
                         data = airbnbData,
                         externalData = externalDataMap[option.id],
+                        isMine = access.isMine(option),
+                        canEdit = access.canEdit(option),
+                        createdByUsername = usernames[option.createdBy],
                     )
                 },
         )
@@ -156,6 +167,47 @@ class VoteReadService(
                 isCollaborator = collaboratorVoteIds.contains(vote.id),
             )
         }
+    }
+
+    /**
+     * Per-request view of what the current user may do with a vote and its options.
+     * Mirrors the checks in [VoteCollaboratorService], but resolves the manager status only once.
+     */
+    private inner class VoteAccess(
+        vote: Votes,
+        private val userId: UUID?,
+        val isCreator: Boolean,
+        val isCollaborator: Boolean,
+    ) {
+        val isManager = isCreator || isCollaborator
+        private val openCommunity = voteCollaboratorService.isOpenCommunityVote(vote)
+        val canAddOptions = userId != null && (isManager || openCommunity)
+
+        fun isMine(option: VoteOptions) = userId != null && option.createdBy == userId
+
+        fun canEdit(option: VoteOptions) = isManager || (openCommunity && isMine(option))
+
+        // Usernames of option authors, only revealed to managers
+        fun creatorUsernames(options: List<VoteOptions>): Map<UUID, String> =
+            if (!isManager) {
+                emptyMap()
+            } else {
+                options
+                    .mapNotNull { it.createdBy }
+                    .distinct()
+                    .mapNotNull { id -> userDao.findById(id)?.let { id to it.username } }
+                    .toMap()
+            }
+    }
+
+    private fun getAccess(vote: Votes): VoteAccess {
+        val currentUser = getCurrentUser()
+        return VoteAccess(
+            vote = vote,
+            userId = currentUser?.id,
+            isCreator = vote.creatorId == currentUser?.id,
+            isCollaborator = currentUser?.let { voteCollaboratorService.isCollaborator(vote.id!!, it.id) } ?: false,
+        )
     }
 
     private fun getCurrentUser(): UserEntity? {

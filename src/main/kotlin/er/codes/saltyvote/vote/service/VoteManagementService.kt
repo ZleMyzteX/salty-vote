@@ -3,11 +3,15 @@ package er.codes.saltyvote.vote.service
 import com.fasterxml.jackson.databind.ObjectMapper
 import er.codes.saltyvote.auth.model.UserEntity
 import er.codes.saltyvote.history.model.events.VoteCreatedEvent
+import er.codes.saltyvote.jooq.tables.daos.VoteOptionExternalDataDao
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
 import er.codes.saltyvote.jooq.tables.pojos.Votes
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
+import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
+import er.codes.saltyvote.scrape.service.ScrapeRetryService
+import er.codes.saltyvote.scrape.service.ScrapeService
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionData
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionDto
 import er.codes.saltyvote.vote.model.CreateAirbnbVoteDto
@@ -20,11 +24,15 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.net.URI
 
 @Service
 class VoteManagementService(
     private val voteDao: VotesDao,
     private val voteOptionsDao: VoteOptionsDao,
+    private val voteOptionExternalDataDao: VoteOptionExternalDataDao,
+    private val scrapeService: ScrapeService,
+    private val scrapeRetryService: ScrapeRetryService,
     private val voteCollaboratorService: VoteCollaboratorService,
     private val objectMapper: ObjectMapper,
     private val applicationEventPublisher: ApplicationEventPublisher,
@@ -32,6 +40,10 @@ class VoteManagementService(
     @Transactional
     fun createAirbnbVote(req: CreateAirbnbVoteDto): Long {
         val currentUser = getCurrentUserOrThrow()
+        req.options.forEach {
+            validateOption(it.label, it.airbnbLink)
+            validateListingLink(it.airbnbLink)
+        }
 
         val newVote =
             Votes(
@@ -42,6 +54,7 @@ class VoteManagementService(
                 allowMulti = req.allowMultiVote,
                 allowAnonymous = req.allowAnonymousVote,
                 done = req.done,
+                community = req.communityVote,
             )
 
         voteDao.insert(newVote)
@@ -60,6 +73,7 @@ class VoteManagementService(
                         JSONB.valueOf(
                             objectMapper.writeValueAsString(option.getAirbnbData()),
                         ),
+                    createdBy = currentUser.id,
                 )
             voteOptionsDao.insert(voteOption)
             createdOptions.add(voteOption)
@@ -149,14 +163,16 @@ class VoteManagementService(
         req: AirbnbVoteOptionDto,
     ): Long {
         val currentUser = getCurrentUserOrThrow()
+        val vote = getVoteOrThrow(voteId)
 
-        /* TODO: reenable after using
-        if (!voteCollaboratorService.canModifyVote(voteId, currentUser.id)) {
+        if (!voteCollaboratorService.canAddOption(vote, currentUser.id)) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "Only the creator or collaborators can add options",
+                "You are not allowed to add options to this vote",
             )
-        }*/
+        }
+        validateOption(req.label, req.airbnbLink)
+        validateListingLink(req.airbnbLink)
 
         val option =
             VoteOptions(
@@ -166,6 +182,7 @@ class VoteManagementService(
                     JSONB.valueOf(
                         objectMapper.writeValueAsString(req.getAirbnbData()),
                     ),
+                createdBy = currentUser.id,
             )
 
         voteOptionsDao.insert(option)
@@ -184,30 +201,26 @@ class VoteManagementService(
         req: UpdateVoteOptionDto,
     ) {
         val currentUser = getCurrentUserOrThrow()
+        val vote = getVoteOrThrow(voteId)
+        val option = getOptionOrThrow(voteId, optionId)
 
-        /* TODO: we do not care atm
-        if (!voteCollaboratorService.canModifyVote(voteId, currentUser.id)) {
+        if (!voteCollaboratorService.canEditOption(vote, option, currentUser.id)) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "Only the creator or collaborators can update options",
+                "You are not allowed to update this option",
             )
-        }*/
-
-        val option =
-            voteOptionsDao.fetchOneById(optionId)
-                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Option not found")
-
-        if (option.voteId != voteId) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option does not belong to this vote")
         }
 
-        // Parse existing data to preserve airbnbLink
         val existingData =
             option.data?.data()?.let {
                 objectMapper.readValue(it, AirbnbVoteOptionData::class.java)
             } ?: throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Option data is missing")
 
-        // Create updated data with preserved airbnbLink
+        val newLink = req.airbnbLink?.trim()?.takeIf { it != existingData.airbnbLink }
+        validateOption(req.label, newLink ?: existingData.airbnbLink)
+        // Only checked when changed, so that entries with an older link stay editable
+        newLink?.let(::validateListingLink)
+
         val updatedData =
             AirbnbVoteOptionData(
                 description = req.description,
@@ -218,13 +231,21 @@ class VoteManagementService(
                 country = req.country,
                 flightNeeded = req.flightNeeded,
                 airbnbPrice = req.airbnbPrice,
-                airbnbLink = existingData.airbnbLink, // Preserve external data
+                airbnbLink = newLink ?: existingData.airbnbLink,
             )
 
+        // createdBy is never touched, so ownership stays with the original author
         option.label = req.label
         option.data = JSONB.valueOf(objectMapper.writeValueAsString(updatedData))
 
         voteOptionsDao.update(option)
+
+        if (newLink != null) {
+            // Link changed: drop the stale scraped data and scrape the new listing
+            voteOptionExternalDataDao.delete(voteOptionExternalDataDao.fetchByVoteOptionId(optionId))
+            scrapeRetryService.removeSuccessfulScrape(optionId)
+            applicationEventPublisher.publishEvent(ScrapeDataEvent(newLink, optionId))
+        }
     }
 
     @Transactional
@@ -233,14 +254,57 @@ class VoteManagementService(
         optionId: Long,
     ) {
         val currentUser = getCurrentUserOrThrow()
+        val vote = getVoteOrThrow(voteId)
+        val option = getOptionOrThrow(voteId, optionId)
 
-        if (!voteCollaboratorService.canModifyVote(voteId, currentUser.id)) {
+        if (!voteCollaboratorService.canEditOption(vote, option, currentUser.id)) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "Only the creator or collaborators can delete options",
+                "You are not allowed to delete this option",
             )
         }
 
+        voteOptionsDao.delete(option)
+    }
+
+    /**
+     * Scrapes the listing again. Existing data is only replaced if the scrape succeeds.
+     * Not transactional: the scrape must not hold a database connection while it waits for the website.
+     */
+    fun rescrapeOption(
+        voteId: Long,
+        optionId: Long,
+    ) {
+        val currentUser = getCurrentUserOrThrow()
+        val vote = getVoteOrThrow(voteId)
+        val option = getOptionOrThrow(voteId, optionId)
+
+        if (!voteCollaboratorService.canEditOption(vote, option, currentUser.id)) {
+            throw ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not allowed to refresh this option",
+            )
+        }
+
+        val link =
+            option.getAirbnbLink()
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option has no link")
+
+        val result = scrapeService.scrape(ScrapeDataEvent(link, optionId))
+        if (!result.success) {
+            throw ResponseStatusException(HttpStatus.BAD_GATEWAY, result.error)
+        }
+        scrapeRetryService.removeSuccessfulScrape(optionId)
+    }
+
+    private fun getVoteOrThrow(voteId: Long): Votes =
+        voteDao.fetchOneById(voteId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Vote not found")
+
+    private fun getOptionOrThrow(
+        voteId: Long,
+        optionId: Long,
+    ): VoteOptions {
         val option =
             voteOptionsDao.fetchOneById(optionId)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Option not found")
@@ -248,8 +312,30 @@ class VoteManagementService(
         if (option.voteId != voteId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option does not belong to this vote")
         }
+        return option
+    }
 
-        voteOptionsDao.delete(option)
+    private fun validateOption(
+        label: String,
+        airbnbLink: String,
+    ) {
+        if (label.isBlank()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Label is required")
+        }
+        val uri = runCatching { URI(airbnbLink.trim()) }.getOrNull()
+        if (uri == null || uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid link")
+        }
+    }
+
+    // Links to other websites are accepted, but an Airbnb link has to point to a listing
+    private fun validateListingLink(link: String) {
+        if (AirbnbUrl.isAirbnb(link) && AirbnbUrl.toListingUrl(link) == null) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "This Airbnb link does not point to a listing (expected something like airbnb.com/rooms/123)",
+            )
+        }
     }
 
     private fun getCurrentUserOrThrow(): UserEntity {

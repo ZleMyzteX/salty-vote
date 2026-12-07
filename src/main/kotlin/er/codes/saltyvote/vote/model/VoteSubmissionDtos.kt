@@ -42,6 +42,8 @@ data class VoteWithAirbnbOptionsDto(
     val done: Boolean,
     val isCreator: Boolean,
     val isCollaborator: Boolean,
+    val communityVote: Boolean,
+    val canAddOptions: Boolean,
     val options: List<AirbnbVoteOptionResponseDto>,
 )
 
@@ -49,6 +51,10 @@ data class AirbnbVoteOptionResponseDto(
     val id: Long,
     val label: String,
     val data: AirbnbVoteOptionData?,
+    val isMine: Boolean,
+    val canEdit: Boolean,
+    // Only filled for managers (creator/collaborators)
+    val createdByUsername: String?,
 )
 
 data class VoteResultsDto(

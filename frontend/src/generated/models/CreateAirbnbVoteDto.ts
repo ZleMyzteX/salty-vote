@@ -65,6 +65,12 @@ export interface CreateAirbnbVoteDto {
     done: boolean;
     /**
      * 
+     * @type {boolean}
+     * @memberof CreateAirbnbVoteDto
+     */
+    communityVote: boolean;
+    /**
+     * 
      * @type {Array<AirbnbVoteOptionDto>}
      * @memberof CreateAirbnbVoteDto
      */
@@ -91,6 +97,7 @@ export function instanceOfCreateAirbnbVoteDto(value: object): value is CreateAir
     if (!('allowMultiVote' in value) || value['allowMultiVote'] === undefined) return false;
     if (!('allowAnonymousVote' in value) || value['allowAnonymousVote'] === undefined) return false;
     if (!('done' in value) || value['done'] === undefined) return false;
+    if (!('communityVote' in value) || value['communityVote'] === undefined) return false;
     if (!('options' in value) || value['options'] === undefined) return false;
     return true;
 }
@@ -111,6 +118,7 @@ export function CreateAirbnbVoteDtoFromJSONTyped(json: any, ignoreDiscriminator:
         'allowMultiVote': json['allowMultiVote'],
         'allowAnonymousVote': json['allowAnonymousVote'],
         'done': json['done'],
+        'communityVote': json['communityVote'],
         'options': ((json['options'] as Array<any>).map(AirbnbVoteOptionDtoFromJSON)),
     };
 }
@@ -132,6 +140,7 @@ export function CreateAirbnbVoteDtoToJSONTyped(value?: CreateAirbnbVoteDto | nul
         'allowMultiVote': value['allowMultiVote'],
         'allowAnonymousVote': value['allowAnonymousVote'],
         'done': value['done'],
+        'communityVote': value['communityVote'],
         'options': ((value['options'] as Array<any>).map(AirbnbVoteOptionDtoToJSON)),
     };
 }

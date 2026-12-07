@@ -205,21 +205,22 @@
 							</h4>
 						{/if}
 
-						{#if externalData.starRating != null || externalData.reviewCount != null}
-							<div class="mt-1 flex items-center gap-2 text-xs text-gray-300 flex-wrap">
-								{#if externalData.starRating != null}
-									<span class="flex items-center gap-1 flex-shrink-0">
-										<span class="text-yellow-400">⭐</span>
-										<span class="font-semibold">{externalData.starRating.toFixed(2)}</span>
-									</span>
-								{/if}
-								{#if externalData.reviewCount != null}
-									<span class="text-gray-400 flex-shrink-0">
-										({externalData.reviewCount} reviews)
-									</span>
-								{/if}
-							</div>
-						{/if}
+						<div class="mt-1 flex items-center gap-2 text-xs text-gray-300 flex-wrap">
+							{#if externalData.starRating}
+								<span class="flex items-center gap-1 flex-shrink-0">
+									<span class="text-yellow-400">⭐</span>
+									<span class="font-semibold">{externalData.starRating.toFixed(2)}</span>
+								</span>
+							{/if}
+							{#if externalData.reviewCount}
+								<span class="text-gray-400 flex-shrink-0">
+									({externalData.reviewCount} reviews)
+								</span>
+							{/if}
+							{#if !externalData.starRating && !externalData.reviewCount}
+								<span class="text-gray-400 flex-shrink-0">No reviews yet</span>
+							{/if}
+						</div>
 					</div>
 
 					{#if externalData.sourceUrl}
@@ -287,7 +288,7 @@
 			{#if externalData?.title}
 				<div class="mt-4 text-white text-center">
 					<h3 class="text-xl font-semibold">{externalData.title}</h3>
-					{#if externalData.starRating != null && externalData.reviewCount != null}
+					{#if externalData.starRating && externalData.reviewCount}
 						<p class="mt-2 text-gray-300">
 							⭐ {externalData.starRating.toFixed(2)} ({externalData.reviewCount} reviews)
 						</p>

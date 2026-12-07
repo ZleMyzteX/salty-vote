@@ -6,9 +6,11 @@ package er.codes.saltyvote.jooq.tables
 
 import er.codes.saltyvote.jooq.Public
 import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS_PKEY
+import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS__VOTE_OPTIONS_CREATED_BY_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS__VOTE_OPTIONS_VOTE_ID_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_OPTION_EXTERNAL_DATA__VOTE_OPTION_EXTERNAL_DATA_VOTE_OPTION_ID_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_SUBMISSION_ENTRIES__VOTE_SUBMISSION_ENTRIES_OPTION_ID_FKEY
+import er.codes.saltyvote.jooq.tables.Users.UsersPath
 import er.codes.saltyvote.jooq.tables.VoteOptionExternalData.VoteOptionExternalDataPath
 import er.codes.saltyvote.jooq.tables.VoteSubmissionEntries.VoteSubmissionEntriesPath
 import er.codes.saltyvote.jooq.tables.VoteSubmissions.VoteSubmissionsPath
@@ -16,6 +18,7 @@ import er.codes.saltyvote.jooq.tables.Votes.VotesPath
 import er.codes.saltyvote.jooq.tables.records.VoteOptionsRecord
 
 import java.time.OffsetDateTime
+import java.util.UUID
 
 import kotlin.collections.Collection
 import kotlin.collections.List
@@ -107,6 +110,11 @@ open class VoteOptions(
      */
     val CREATED_AT: TableField<VoteOptionsRecord, OffsetDateTime?> = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.TIMESTAMPWITHTIMEZONE)), this, "")
 
+    /**
+     * The column <code>public.vote_options.created_by</code>.
+     */
+    val CREATED_BY: TableField<VoteOptionsRecord, UUID?> = createField(DSL.name("created_by"), SQLDataType.UUID.nullable(false), this, "")
+
     private constructor(alias: Name, aliased: Table<VoteOptionsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<VoteOptionsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<VoteOptionsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -141,7 +149,13 @@ open class VoteOptions(
     override fun getSchema(): Schema? = if (aliased()) null else Public.PUBLIC
     override fun getIdentity(): Identity<VoteOptionsRecord, Long?> = super.getIdentity() as Identity<VoteOptionsRecord, Long?>
     override fun getPrimaryKey(): UniqueKey<VoteOptionsRecord> = VOTE_OPTIONS_PKEY
-    override fun getReferences(): List<ForeignKey<VoteOptionsRecord, *>> = listOf(VOTE_OPTIONS__VOTE_OPTIONS_VOTE_ID_FKEY)
+    override fun getReferences(): List<ForeignKey<VoteOptionsRecord, *>> = listOf(VOTE_OPTIONS__VOTE_OPTIONS_CREATED_BY_FKEY, VOTE_OPTIONS__VOTE_OPTIONS_VOTE_ID_FKEY)
+
+    /**
+     * Get the implicit join path to the <code>public.users</code> table.
+     */
+    fun users(): UsersPath = users
+    val users: UsersPath by lazy { UsersPath(this, VOTE_OPTIONS__VOTE_OPTIONS_CREATED_BY_FKEY, null) }
 
     /**
      * Get the implicit join path to the <code>public.votes</code> table.

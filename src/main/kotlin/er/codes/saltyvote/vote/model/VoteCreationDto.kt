@@ -9,6 +9,8 @@ data class CreateAirbnbVoteDto(
     val allowMultiVote: Boolean,
     val allowAnonymousVote: Boolean,
     val done: Boolean,
+    // Only evaluated on creation; everyone may add (and edit their own) options
+    val communityVote: Boolean = false,
     val options: List<AirbnbVoteOptionDto>,
 )
 

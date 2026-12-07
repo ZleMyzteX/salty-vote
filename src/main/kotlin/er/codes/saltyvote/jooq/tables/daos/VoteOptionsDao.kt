@@ -9,6 +9,7 @@ import er.codes.saltyvote.jooq.tables.VoteOptions
 import er.codes.saltyvote.jooq.tables.records.VoteOptionsRecord
 
 import java.time.OffsetDateTime
+import java.util.UUID
 
 import kotlin.collections.List
 
@@ -90,4 +91,15 @@ open class VoteOptionsDao(configuration: Configuration?) : AbstractSpringDAOImpl
      * Fetch records that have <code>created_at IN (values)</code>
      */
     fun fetchByCreatedAt(vararg values: OffsetDateTime): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptions> = fetch(VoteOptions.VOTE_OPTIONS.CREATED_AT, *values)
+
+    /**
+     * Fetch records that have <code>created_by BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfCreatedBy(lowerInclusive: UUID?, upperInclusive: UUID?): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptions> = fetchRange(VoteOptions.VOTE_OPTIONS.CREATED_BY, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>created_by IN (values)</code>
+     */
+    fun fetchByCreatedBy(vararg values: UUID): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptions> = fetch(VoteOptions.VOTE_OPTIONS.CREATED_BY, *values)
 }

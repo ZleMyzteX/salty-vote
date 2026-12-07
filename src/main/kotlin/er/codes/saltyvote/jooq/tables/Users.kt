@@ -10,9 +10,11 @@ import er.codes.saltyvote.jooq.keys.UQ_USERS_USERNAME
 import er.codes.saltyvote.jooq.keys.USERS_PKEY
 import er.codes.saltyvote.jooq.keys.VOTES__VOTES_CREATOR_ID_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_COLLABORATORS__VOTE_COLLABORATORS_USER_ID_FKEY
+import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS__VOTE_OPTIONS_CREATED_BY_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_SUBMISSIONS__VOTE_SUBMISSIONS_USER_ID_FKEY
 import er.codes.saltyvote.jooq.tables.History.HistoryPath
 import er.codes.saltyvote.jooq.tables.VoteCollaborators.VoteCollaboratorsPath
+import er.codes.saltyvote.jooq.tables.VoteOptions.VoteOptionsPath
 import er.codes.saltyvote.jooq.tables.VoteSubmissions.VoteSubmissionsPath
 import er.codes.saltyvote.jooq.tables.Votes.VotesPath
 import er.codes.saltyvote.jooq.tables.records.UsersRecord
@@ -185,6 +187,22 @@ open class Users(
 
     val voteCollaborators: VoteCollaboratorsPath
         get(): VoteCollaboratorsPath = voteCollaborators()
+
+    private lateinit var _voteOptions: VoteOptionsPath
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.vote_options</code> table
+     */
+    fun voteOptions(): VoteOptionsPath {
+        if (!this::_voteOptions.isInitialized)
+            _voteOptions = VoteOptionsPath(this, null, VOTE_OPTIONS__VOTE_OPTIONS_CREATED_BY_FKEY.inverseKey)
+
+        return _voteOptions;
+    }
+
+    val voteOptions: VoteOptionsPath
+        get(): VoteOptionsPath = voteOptions()
 
     private lateinit var _voteSubmissions: VoteSubmissionsPath
 

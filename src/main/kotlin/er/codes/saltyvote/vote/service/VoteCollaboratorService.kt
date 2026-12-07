@@ -4,6 +4,8 @@ import er.codes.saltyvote.auth.repository.UserDao
 import er.codes.saltyvote.jooq.tables.daos.VoteCollaboratorsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteCollaborators
+import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
+import er.codes.saltyvote.jooq.tables.pojos.Votes
 import er.codes.saltyvote.vote.model.AddCollaboratorDto
 import er.codes.saltyvote.vote.model.CollaboratorDto
 import org.springframework.http.HttpStatus
@@ -120,8 +122,29 @@ class VoteCollaboratorService(
             votesDao.fetchOneById(voteId)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Vote not found")
 
-        return vote.creatorId == userId || isCollaborator(voteId, userId)
+        return isManager(vote, userId)
     }
+
+    // Creator or collaborator: may manage every option of the vote, at any time
+    fun isManager(
+        vote: Votes,
+        userId: UUID,
+    ): Boolean = vote.creatorId == userId || isCollaborator(vote.id!!, userId)
+
+    // Community votes allow everyone to add entries until the vote is done
+    fun canAddOption(
+        vote: Votes,
+        userId: UUID,
+    ): Boolean = isManager(vote, userId) || isOpenCommunityVote(vote)
+
+    // In community votes, non-managers may only touch their own entries
+    fun canEditOption(
+        vote: Votes,
+        option: VoteOptions,
+        userId: UUID,
+    ): Boolean = isManager(vote, userId) || (isOpenCommunityVote(vote) && option.createdBy == userId)
+
+    fun isOpenCommunityVote(vote: Votes): Boolean = vote.community == true && vote.done != true
 
     fun getVoteIdsWhereUserIsCollaborator(userId: UUID): Set<Long> {
         val collaborators = voteCollaboratorsDao.fetchByUserId(userId)

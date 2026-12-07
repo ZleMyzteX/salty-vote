@@ -36,4 +36,6 @@ data class UpdateVoteOptionDto(
     val country: String,
     val flightNeeded: Boolean,
     val airbnbPrice: Float,
+    // null keeps the current link; a different link triggers a re-scrape
+    val airbnbLink: String? = null,
 )

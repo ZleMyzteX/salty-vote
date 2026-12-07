@@ -88,6 +88,18 @@ class VoteCreationController(
         return ResponseEntity.ok().build()
     }
 
+    /**
+     * Fetch the external data (title, rating, picture) of an option again
+     */
+    @PostMapping("/{voteId}/options/{optionId}/rescrape")
+    fun rescrapeVoteOption(
+        @PathVariable voteId: Long,
+        @PathVariable optionId: Long,
+    ): ResponseEntity<Unit> {
+        voteManagementService.rescrapeOption(voteId, optionId)
+        return ResponseEntity.noContent().build()
+    }
+
     @DeleteMapping("/{voteId}/options/{optionId}")
     fun deleteVoteOption(
         @PathVariable voteId: Long,

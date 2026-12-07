@@ -83,6 +83,18 @@ export interface VoteWithAirbnbOptionsDto {
     isCollaborator: boolean;
     /**
      * 
+     * @type {boolean}
+     * @memberof VoteWithAirbnbOptionsDto
+     */
+    communityVote: boolean;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof VoteWithAirbnbOptionsDto
+     */
+    canAddOptions: boolean;
+    /**
+     * 
      * @type {Array<AirbnbVoteOptionResponseDto>}
      * @memberof VoteWithAirbnbOptionsDto
      */
@@ -112,6 +124,8 @@ export function instanceOfVoteWithAirbnbOptionsDto(value: object): value is Vote
     if (!('done' in value) || value['done'] === undefined) return false;
     if (!('isCreator' in value) || value['isCreator'] === undefined) return false;
     if (!('isCollaborator' in value) || value['isCollaborator'] === undefined) return false;
+    if (!('communityVote' in value) || value['communityVote'] === undefined) return false;
+    if (!('canAddOptions' in value) || value['canAddOptions'] === undefined) return false;
     if (!('options' in value) || value['options'] === undefined) return false;
     return true;
 }
@@ -135,6 +149,8 @@ export function VoteWithAirbnbOptionsDtoFromJSONTyped(json: any, ignoreDiscrimin
         'done': json['done'],
         'isCreator': json['isCreator'],
         'isCollaborator': json['isCollaborator'],
+        'communityVote': json['communityVote'],
+        'canAddOptions': json['canAddOptions'],
         'options': ((json['options'] as Array<any>).map(AirbnbVoteOptionResponseDtoFromJSON)),
     };
 }
@@ -159,6 +175,8 @@ export function VoteWithAirbnbOptionsDtoToJSONTyped(value?: VoteWithAirbnbOption
         'done': value['done'],
         'isCreator': value['isCreator'],
         'isCollaborator': value['isCollaborator'],
+        'communityVote': value['communityVote'],
+        'canAddOptions': value['canAddOptions'],
         'options': ((value['options'] as Array<any>).map(AirbnbVoteOptionResponseDtoToJSON)),
     };
 }

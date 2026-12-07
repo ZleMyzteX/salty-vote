@@ -45,6 +45,24 @@ export interface AirbnbVoteOptionResponseDto {
      * @memberof AirbnbVoteOptionResponseDto
      */
     data?: AirbnbVoteOptionData;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof AirbnbVoteOptionResponseDto
+     */
+    isMine: boolean;
+    /**
+     * 
+     * @type {boolean}
+     * @memberof AirbnbVoteOptionResponseDto
+     */
+    canEdit: boolean;
+    /**
+     * 
+     * @type {string}
+     * @memberof AirbnbVoteOptionResponseDto
+     */
+    createdByUsername?: string;
 }
 
 /**
@@ -53,6 +71,8 @@ export interface AirbnbVoteOptionResponseDto {
 export function instanceOfAirbnbVoteOptionResponseDto(value: object): value is AirbnbVoteOptionResponseDto {
     if (!('id' in value) || value['id'] === undefined) return false;
     if (!('label' in value) || value['label'] === undefined) return false;
+    if (!('isMine' in value) || value['isMine'] === undefined) return false;
+    if (!('canEdit' in value) || value['canEdit'] === undefined) return false;
     return true;
 }
 
@@ -69,6 +89,9 @@ export function AirbnbVoteOptionResponseDtoFromJSONTyped(json: any, ignoreDiscri
         'id': json['id'],
         'label': json['label'],
         'data': json['data'] == null ? undefined : AirbnbVoteOptionDataFromJSON(json['data']),
+        'isMine': json['isMine'],
+        'canEdit': json['canEdit'],
+        'createdByUsername': json['createdByUsername'] == null ? undefined : json['createdByUsername'],
     };
 }
 
@@ -86,6 +109,9 @@ export function AirbnbVoteOptionResponseDtoToJSONTyped(value?: AirbnbVoteOptionR
         'id': value['id'],
         'label': value['label'],
         'data': AirbnbVoteOptionDataToJSON(value['data']),
+        'isMine': value['isMine'],
+        'canEdit': value['canEdit'],
+        'createdByUsername': value['createdByUsername'],
     };
 }
 

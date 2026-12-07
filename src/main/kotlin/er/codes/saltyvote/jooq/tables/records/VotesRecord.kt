@@ -60,6 +60,10 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
         set(value): Unit = set(9, value)
         get(): OffsetDateTime? = get(9) as OffsetDateTime?
 
+    open var community: Boolean?
+        set(value): Unit = set(10, value)
+        get(): Boolean? = get(10) as Boolean?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -69,7 +73,7 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
     /**
      * Create a detached, initialised VotesRecord
      */
-    constructor(id: Long? = null, title: String? = null, description: String? = null, creatorId: UUID? = null, voteType: VoteType? = null, allowMulti: Boolean? = null, allowAnonymous: Boolean? = null, done: Boolean? = null, createdAt: OffsetDateTime? = null, updatedAt: OffsetDateTime? = null): this() {
+    constructor(id: Long? = null, title: String? = null, description: String? = null, creatorId: UUID? = null, voteType: VoteType? = null, allowMulti: Boolean? = null, allowAnonymous: Boolean? = null, done: Boolean? = null, createdAt: OffsetDateTime? = null, updatedAt: OffsetDateTime? = null, community: Boolean? = null): this() {
         this.id = id
         this.title = title
         this.description = description
@@ -80,6 +84,7 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
         this.done = done
         this.createdAt = createdAt
         this.updatedAt = updatedAt
+        this.community = community
         resetTouchedOnNotNull()
     }
 
@@ -98,6 +103,7 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
             this.done = value.done
             this.createdAt = value.createdAt
             this.updatedAt = value.updatedAt
+            this.community = value.community
             resetTouchedOnNotNull()
         }
     }

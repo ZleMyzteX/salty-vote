@@ -4,7 +4,9 @@
 	import { onMount } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteCollaboratorApi, getUserApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
-	import type { VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto, AirbnbVoteOptionDto, UpdateVoteOptionDto } from '../../../generated/models';
+	import OptionForm from '$lib/OptionForm.svelte';
+	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
+	import type { VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto } from '../../../generated/models';
 
 	// Get vote ID from URL
 	$: voteId = parseInt(String($page.params.id));
@@ -28,49 +30,21 @@
 
 	// Add option state
 	let showAddOption = false;
-	let newOption = createEmptyOption();
 	let addingOption = false;
 	let optionError = '';
 
 	// Edit option state
 	let editingOptionId: number | null = null;
-	let editOption = createEmptyEditOption();
 	let updatingOption = false;
 	let editOptionError = '';
+
+	// Refresh of scraped property details
+	let rescrapingOptionId: number | null = null;
 
 	onMount(() => {
 		loadVoteData();
 		shareLink = `${window.location.origin}/vote/${voteId}`;
 	});
-
-	function createEmptyOption() {
-		return {
-			label: '',
-			description: '',
-			benefits: '',
-			disadvantages: '',
-			travelTime: 0,
-			totalPrice: 0,
-			country: '',
-			flightNeeded: false,
-			airbnbPrice: 0,
-			airbnbLink: ''
-		};
-	}
-
-	function createEmptyEditOption() {
-		return {
-			label: '',
-			description: '',
-			benefits: '',
-			disadvantages: '',
-			travelTime: 0,
-			totalPrice: 0,
-			country: '',
-			flightNeeded: false,
-			airbnbPrice: 0
-		};
-	}
 
 	async function loadVoteData() {
 		loading = true;
@@ -141,64 +115,40 @@
 		}
 	}
 
-	async function handleAddOption() {
-		if (!newOption.label.trim() || !newOption.airbnbLink.trim()) {
-			optionError = 'Label and Airbnb link are required';
-			return;
-		}
-
-		// Validate URL
-		try {
-			new URL(newOption.airbnbLink);
-		} catch {
-			optionError = 'Invalid Airbnb URL';
-			return;
-		}
-
+	async function handleAddOption(values: OptionFormValues) {
 		addingOption = true;
 		optionError = '';
 
 		try {
-			const voteApi = getVoteApi();
-
-			const optionDto: AirbnbVoteOptionDto = {
-				label: newOption.label.trim(),
-				description: newOption.description.trim(),
-				benefits: newOption.benefits.trim(),
-				disadvantages: newOption.disadvantages.trim(),
-				travelTime: newOption.travelTime,
-				totalPrice: newOption.totalPrice,
-				country: newOption.country.trim(),
-				flightNeeded: newOption.flightNeeded,
-				airbnbPrice: newOption.airbnbPrice,
-				airbnbLink: newOption.airbnbLink.trim(),
-				airbnbData: {
-					description: newOption.description.trim(),
-					benefits: newOption.benefits.trim(),
-					disadvantages: newOption.disadvantages.trim(),
-					travelTime: newOption.travelTime,
-					totalPrice: newOption.totalPrice,
-					country: newOption.country.trim(),
-					flightNeeded: newOption.flightNeeded,
-					airbnbPrice: newOption.airbnbPrice,
-					airbnbLink: newOption.airbnbLink.trim()
-				}
-			};
-
-			await voteApi.addVoteOption({
-				voteId,
-				airbnbVoteOptionDto: optionDto
-			});
+			await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
 
 			// Reload vote data to get the new option
 			await loadVoteData();
-
-			newOption = createEmptyOption();
 			showAddOption = false;
 		} catch (err) {
 			optionError = await handleApiError(err);
 		} finally {
 			addingOption = false;
+		}
+	}
+
+	async function handleRescrapeOption(optionId: number) {
+		rescrapingOptionId = optionId;
+
+		try {
+			await getVoteApi().rescrapeVoteOption({ voteId, optionId });
+		} catch (err) {
+			alert(await handleApiError(err));
+		}
+
+		// Only swap the options, a full reload would close open forms
+		try {
+			const updated = await getEnrichedVoteApi().getEnrichedAirbnbVote({ voteId });
+			if (vote) vote.options = updated.options;
+		} catch (err) {
+			alert(await handleApiError(err));
+		} finally {
+			rescrapingOptionId = null;
 		}
 	}
 
@@ -217,66 +167,31 @@
 	}
 
 	function startEditOption(optionId: number) {
-		const option = vote?.options.find(o => o.id === optionId);
-		if (!option || !option.data) return;
-
 		editingOptionId = optionId;
-		editOption = {
-			label: option.label,
-			description: option.data.description || '',
-			benefits: option.data.benefits || '',
-			disadvantages: option.data.disadvantages || '',
-			travelTime: option.data.travelTime || 0,
-			totalPrice: option.data.totalPrice || 0,
-			country: option.data.country || '',
-			flightNeeded: option.data.flightNeeded || false,
-			airbnbPrice: option.data.airbnbPrice || 0
-		};
 		editOptionError = '';
 		showAddOption = false; // Close add form if open
 	}
 
 	function cancelEditOption() {
 		editingOptionId = null;
-		editOption = createEmptyEditOption();
 		editOptionError = '';
 	}
 
-	async function handleUpdateOption() {
-		if (!editOption.label.trim()) {
-			editOptionError = 'Label is required';
-			return;
-		}
-
+	async function handleUpdateOption(values: OptionFormValues) {
 		if (editingOptionId === null) return;
 
 		updatingOption = true;
 		editOptionError = '';
 
 		try {
-			const voteApi = getVoteApi();
-
-			const updateDto: UpdateVoteOptionDto = {
-				label: editOption.label.trim(),
-				description: editOption.description.trim(),
-				benefits: editOption.benefits.trim(),
-				disadvantages: editOption.disadvantages.trim(),
-				travelTime: editOption.travelTime,
-				totalPrice: editOption.totalPrice,
-				country: editOption.country.trim(),
-				flightNeeded: editOption.flightNeeded,
-				airbnbPrice: editOption.airbnbPrice
-			};
-
-			await voteApi.updateVoteOption({
+			await getVoteApi().updateVoteOption({
 				voteId,
 				optionId: editingOptionId,
-				updateVoteOptionDto: updateDto
+				updateVoteOptionDto: toUpdateDto(values)
 			});
 
 			// Reload vote data to get the updated option
 			await loadVoteData();
-
 			cancelEditOption();
 		} catch (err) {
 			editOptionError = await handleApiError(err);
@@ -409,136 +324,31 @@
 					<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
 						<div class="mb-4 flex items-center justify-between">
 							<h2 class="text-xl font-bold text-white">Airbnb Options</h2>
-							<button
-								on:click={() => showAddOption = !showAddOption}
-								class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50"
-							>
-								{showAddOption ? 'Cancel' : '+ Add Option'}
-							</button>
+							{#if vote.canAddOptions}
+								<button
+									on:click={() => { showAddOption = !showAddOption; optionError = ''; }}
+									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50"
+								>
+									{showAddOption ? 'Cancel' : '+ Add Option'}
+								</button>
+							{/if}
 						</div>
+
+						{#if vote.communityVote}
+							<p class="mb-4 text-sm text-emerald-300">
+								🤝 Community vote: everyone can add entries and edit their own.
+							</p>
+						{/if}
 
 						{#if showAddOption}
 							<div class="mb-6 rounded-xl border-2 border-gray-600 bg-gray-700/30 p-4 backdrop-blur-sm">
-								<h3 class="mb-4 font-semibold text-white">Add New Option</h3>
-
-								{#if optionError}
-									<div class="mb-4 rounded-xl border-2 border-red-800 bg-red-900/30 p-3 text-center backdrop-blur-sm">
-										<p class="text-sm font-semibold text-red-400">{optionError}</p>
-									</div>
-								{/if}
-
-								<div class="grid gap-4 md:grid-cols-2">
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Label *</label>
-										<input
-											type="text"
-											bind:value={newOption.label}
-											placeholder="e.g., Beach House in Malibu"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										/>
-									</div>
-
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Link *</label>
-										<input
-											type="url"
-											bind:value={newOption.airbnbLink}
-											placeholder="https://www.airbnb.com/..."
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										/>
-									</div>
-
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Description</label>
-										<textarea
-											bind:value={newOption.description}
-											placeholder="Additional details..."
-											rows="2"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										></textarea>
-									</div>
-
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Benefits</label>
-										<textarea
-											bind:value={newOption.benefits}
-											placeholder="What are the advantages?"
-											rows="2"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										></textarea>
-									</div>
-
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Disadvantages</label>
-										<textarea
-											bind:value={newOption.disadvantages}
-											placeholder="What are the downsides?"
-											rows="2"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										></textarea>
-									</div>
-
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Country</label>
-										<input
-											type="text"
-											bind:value={newOption.country}
-											placeholder="e.g., USA"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										/>
-									</div>
-
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Travel Time (hours)</label>
-										<input
-											type="number"
-											bind:value={newOption.travelTime}
-											placeholder="0"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										/>
-									</div>
-
-									<div class="flex items-center">
-										<label class="flex cursor-pointer items-center">
-											<input
-												type="checkbox"
-												bind:checked={newOption.flightNeeded}
-												class="h-4 w-4 cursor-pointer rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500"
-											/>
-											<span class="ml-3 text-sm font-medium text-gray-300">Flight needed</span>
-										</label>
-									</div>
-
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Price (€)</label>
-										<input
-											type="number"
-											step="0.01"
-											bind:value={newOption.airbnbPrice}
-											placeholder="0.00"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										/>
-									</div>
-
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">Total Price Per Person (€)</label>
-										<input
-											type="number"
-											step="0.01"
-											bind:value={newOption.totalPrice}
-											placeholder="0.00"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-										/>
-									</div>
-								</div>
-
-								<button
-									on:click={handleAddOption}
-									disabled={addingOption}
-									class="mt-4 w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
-								>
-									{addingOption ? 'Adding...' : 'Add Option'}
-								</button>
+								<OptionForm
+									title="Add New Option"
+									submitLabel="Add Option"
+									submitting={addingOption}
+									error={optionError}
+									onSubmit={handleAddOption}
+								/>
 							</div>
 						{/if}
 
@@ -547,132 +357,30 @@
 								{#if editingOptionId === option.id}
 									<!-- Edit Option Form -->
 									<div class="rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
-										<h3 class="mb-4 font-semibold text-white">Edit Option</h3>
-
-										{#if editOptionError}
-											<div class="mb-4 rounded-xl border-2 border-red-800 bg-red-900/30 p-3 text-center backdrop-blur-sm">
-												<p class="text-sm font-semibold text-red-400">{editOptionError}</p>
-											</div>
-										{/if}
-
-										<div class="grid gap-4 md:grid-cols-2">
-											<div class="md:col-span-2">
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Label *</label>
-												<input
-													type="text"
-													bind:value={editOption.label}
-													placeholder="e.g., Beach House in Malibu"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												/>
-											</div>
-
-											<div class="md:col-span-2">
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Description</label>
-												<textarea
-													bind:value={editOption.description}
-													placeholder="Additional details..."
-													rows="2"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												></textarea>
-											</div>
-
-											<div class="md:col-span-2">
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Benefits</label>
-												<textarea
-													bind:value={editOption.benefits}
-													placeholder="What are the advantages?"
-													rows="2"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												></textarea>
-											</div>
-
-											<div class="md:col-span-2">
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Disadvantages</label>
-												<textarea
-													bind:value={editOption.disadvantages}
-													placeholder="What are the downsides?"
-													rows="2"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												></textarea>
-											</div>
-
-											<div>
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Country</label>
-												<input
-													type="text"
-													bind:value={editOption.country}
-													placeholder="e.g., USA"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												/>
-											</div>
-
-											<div>
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Travel Time (hours)</label>
-												<input
-													type="number"
-													bind:value={editOption.travelTime}
-													placeholder="0"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												/>
-											</div>
-
-											<div class="flex items-center">
-												<label class="flex cursor-pointer items-center">
-													<input
-														type="checkbox"
-														bind:checked={editOption.flightNeeded}
-														class="h-4 w-4 cursor-pointer rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500"
-													/>
-													<span class="ml-3 text-sm font-medium text-gray-300">Flight needed</span>
-												</label>
-											</div>
-
-											<div>
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Price (€)</label>
-												<input
-													type="number"
-													step="0.01"
-													bind:value={editOption.airbnbPrice}
-													placeholder="0.00"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												/>
-											</div>
-
-											<div>
-												<label class="mb-2 block text-sm font-semibold text-gray-300">Total Price Per Person (€)</label>
-												<input
-													type="number"
-													step="0.01"
-													bind:value={editOption.totalPrice}
-													placeholder="0.00"
-													class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-												/>
-											</div>
-										</div>
-
-										<div class="mt-4 flex gap-2">
-											<button
-												on:click={handleUpdateOption}
-												disabled={updatingOption}
-												class="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
-											>
-												{updatingOption ? 'Updating...' : 'Update Option'}
-											</button>
-											<button
-												on:click={cancelEditOption}
-												disabled={updatingOption}
-												class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
-											>
-												Cancel
-											</button>
-										</div>
+										<OptionForm
+											title="Edit Option"
+											submitLabel="Update Option"
+											initial={optionToValues(option)}
+											submitting={updatingOption}
+											error={editOptionError}
+											onSubmit={handleUpdateOption}
+											onCancel={cancelEditOption}
+										/>
 									</div>
 								{:else}
 									<!-- Display Option -->
-									<div class="rounded-xl border-2 border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 p-4 backdrop-blur-sm transition-all duration-300 hover:border-gray-500">
+									<div class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
 										<div class="flex items-start justify-between">
 											<div class="flex-1">
-												<h3 class="text-lg font-semibold text-white">{option.label}</h3>
+												<div class="flex flex-wrap items-center gap-2">
+													<h3 class="text-lg font-semibold text-white">{option.label}</h3>
+													{#if option.isMine}
+														<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
+													{/if}
+												</div>
+												{#if option.createdByUsername}
+													<p class="text-xs text-gray-400">added by {option.createdByUsername}</p>
+												{/if}
 												{#if option.data}
 													<div class="mt-2 space-y-2 text-sm text-gray-300">
 														{#if option.data.description}
@@ -724,22 +432,33 @@
 												<!-- External Airbnb Data -->
 												<AirbnbExternalData externalData={option.externalData} optionId={option.id} />
 											</div>
-											<div class="ml-4 flex gap-2">
-												<button
-													on:click={() => startEditOption(option.id)}
-													class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-blue-700"
-													title="Edit option"
-												>
-													✏️
-												</button>
-												<button
-													on:click={() => handleDeleteOption(option.id)}
-													class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-red-700"
-													title="Delete option"
-												>
-													🗑️
-												</button>
-											</div>
+											{#if option.canEdit}
+												<div class="ml-4 flex gap-2">
+													<button
+														on:click={() => handleRescrapeOption(option.id)}
+														disabled={rescrapingOptionId !== null}
+														class="rounded-lg bg-gray-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 disabled:opacity-50"
+														title="Fetch property details again"
+														aria-label="Fetch property details again"
+													>
+														<span class="inline-block" class:animate-spin={rescrapingOptionId === option.id}>🔄</span>
+													</button>
+													<button
+														on:click={() => startEditOption(option.id)}
+														class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-blue-700"
+														title="Edit option"
+													>
+														✏️
+													</button>
+													<button
+														on:click={() => handleDeleteOption(option.id)}
+														class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-red-700"
+														title="Delete option"
+													>
+														🗑️
+													</button>
+												</div>
+											{/if}
 										</div>
 									</div>
 								{/if}

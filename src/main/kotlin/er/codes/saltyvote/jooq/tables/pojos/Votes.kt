@@ -25,7 +25,8 @@ data class Votes(
     var allowAnonymous: Boolean? = null,
     var done: Boolean? = null,
     var createdAt: OffsetDateTime? = null,
-    var updatedAt: OffsetDateTime? = null
+    var updatedAt: OffsetDateTime? = null,
+    var community: Boolean? = null
 ): Serializable {
 
 
@@ -97,6 +98,12 @@ data class Votes(
         }
         else if (this.updatedAt != o.updatedAt)
             return false
+        if (this.community == null) {
+            if (o.community != null)
+                return false
+        }
+        else if (this.community != o.community)
+            return false
         return true
     }
 
@@ -113,6 +120,7 @@ data class Votes(
         result = prime * result + (if (this.done == null) 0 else this.done.hashCode())
         result = prime * result + (if (this.createdAt == null) 0 else this.createdAt.hashCode())
         result = prime * result + (if (this.updatedAt == null) 0 else this.updatedAt.hashCode())
+        result = prime * result + (if (this.community == null) 0 else this.community.hashCode())
         return result
     }
 
@@ -129,6 +137,7 @@ data class Votes(
         sb.append(", ").append(done)
         sb.append(", ").append(createdAt)
         sb.append(", ").append(updatedAt)
+        sb.append(", ").append(community)
 
         sb.append(")")
         return sb.toString()

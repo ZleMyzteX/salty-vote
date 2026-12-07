@@ -43,12 +43,6 @@ export interface UserDetailDto {
      * @memberof UserDetailDto
      */
     admin: boolean;
-    /**
-     * 
-     * @type {boolean}
-     * @memberof UserDetailDto
-     */
-    enabled: boolean;
 }
 
 /**
@@ -59,7 +53,6 @@ export function instanceOfUserDetailDto(value: object): value is UserDetailDto {
     if (!('email' in value) || value['email'] === undefined) return false;
     if (!('username' in value) || value['username'] === undefined) return false;
     if (!('admin' in value) || value['admin'] === undefined) return false;
-    if (!('enabled' in value) || value['enabled'] === undefined) return false;
     return true;
 }
 
@@ -77,7 +70,6 @@ export function UserDetailDtoFromJSONTyped(json: any, ignoreDiscriminator: boole
         'email': json['email'],
         'username': json['username'],
         'admin': json['admin'],
-        'enabled': json['enabled'],
     };
 }
 
@@ -96,7 +88,6 @@ export function UserDetailDtoToJSONTyped(value?: UserDetailDto | null, ignoreDis
         'email': value['email'],
         'username': value['username'],
         'admin': value['admin'],
-        'enabled': value['enabled'],
     };
 }
 

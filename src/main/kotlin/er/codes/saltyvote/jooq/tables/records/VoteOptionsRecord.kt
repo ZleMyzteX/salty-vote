@@ -7,6 +7,7 @@ package er.codes.saltyvote.jooq.tables.records
 import er.codes.saltyvote.jooq.tables.VoteOptions
 
 import java.time.OffsetDateTime
+import java.util.UUID
 
 import org.jooq.JSONB
 import org.jooq.Record1
@@ -39,6 +40,10 @@ open class VoteOptionsRecord() : UpdatableRecordImpl<VoteOptionsRecord>(VoteOpti
         set(value): Unit = set(4, value)
         get(): OffsetDateTime? = get(4) as OffsetDateTime?
 
+    open var createdBy: UUID?
+        set(value): Unit = set(5, value)
+        get(): UUID? = get(5) as UUID?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -48,12 +53,13 @@ open class VoteOptionsRecord() : UpdatableRecordImpl<VoteOptionsRecord>(VoteOpti
     /**
      * Create a detached, initialised VoteOptionsRecord
      */
-    constructor(id: Long? = null, voteId: Long? = null, label: String? = null, `data`: JSONB? = null, createdAt: OffsetDateTime? = null): this() {
+    constructor(id: Long? = null, voteId: Long? = null, label: String? = null, `data`: JSONB? = null, createdAt: OffsetDateTime? = null, createdBy: UUID? = null): this() {
         this.id = id
         this.voteId = voteId
         this.label = label
         this.`data` = `data`
         this.createdAt = createdAt
+        this.createdBy = createdBy
         resetTouchedOnNotNull()
     }
 
@@ -67,6 +73,7 @@ open class VoteOptionsRecord() : UpdatableRecordImpl<VoteOptionsRecord>(VoteOpti
             this.label = value.label
             this.`data` = value.`data`
             this.createdAt = value.createdAt
+            this.createdBy = value.createdBy
             resetTouchedOnNotNull()
         }
     }

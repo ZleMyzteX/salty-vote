@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 class ScrapeRetryService(
     private val optionDao: VoteOptionsDao,
     private val dao: VoteOptionExternalDataDao,
+    private val scrapeService: ScrapeService,
 ) {
     private val log = KotlinLogging.logger { }
 
@@ -76,6 +77,9 @@ class ScrapeRetryService(
         // Get all vote options from the database
         val allOptions = optionDao.findAll()
 
+        // Forget options that were deleted in the meantime
+        failedScrapes.keys.retainAll(allOptions.mapNotNull { it.id }.toSet())
+
         // Process each option to check if it needs scraping
         allOptions.forEach { option ->
             val optionId = option.id ?: return@forEach
@@ -106,7 +110,7 @@ class ScrapeRetryService(
             }
 
             // If external data exists but picture is missing, add to failed scrapes
-            if (externalData.airbnbPictureLocalId == null) {
+            if (!scrapeService.hasPictureFile(externalData)) {
                 log.info { "Picture missing for vote option $optionId, adding to retry queue" }
                 failedScrapes[optionId] =
                     FailedScrapeEvent(

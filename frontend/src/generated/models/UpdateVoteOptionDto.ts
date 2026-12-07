@@ -73,6 +73,12 @@ export interface UpdateVoteOptionDto {
      * @memberof UpdateVoteOptionDto
      */
     airbnbPrice: number;
+    /**
+     * 
+     * @type {string}
+     * @memberof UpdateVoteOptionDto
+     */
+    airbnbLink?: string;
 }
 
 /**
@@ -110,6 +116,7 @@ export function UpdateVoteOptionDtoFromJSONTyped(json: any, ignoreDiscriminator:
         'country': json['country'],
         'flightNeeded': json['flightNeeded'],
         'airbnbPrice': json['airbnbPrice'],
+        'airbnbLink': json['airbnbLink'] == null ? undefined : json['airbnbLink'],
     };
 }
 
@@ -133,6 +140,7 @@ export function UpdateVoteOptionDtoToJSONTyped(value?: UpdateVoteOptionDto | nul
         'country': value['country'],
         'flightNeeded': value['flightNeeded'],
         'airbnbPrice': value['airbnbPrice'],
+        'airbnbLink': value['airbnbLink'],
     };
 }
 

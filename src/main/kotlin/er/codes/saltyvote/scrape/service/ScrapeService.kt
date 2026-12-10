@@ -5,6 +5,8 @@ import er.codes.saltyvote.jooq.tables.daos.LocalPictureStoreDao
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionExternalDataDao
 import er.codes.saltyvote.jooq.tables.pojos.LocalPictureStore
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptionExternalData
+import er.codes.saltyvote.location.model.ScrapedLocation
+import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.model.ScrapeResult
 import er.codes.saltyvote.scrape.scrapers.ScraperStrategy
@@ -19,6 +21,7 @@ class ScrapeService(
     private val voteOptionExternalDataDao: VoteOptionExternalDataDao,
     private val pictureStoreDao: LocalPictureStoreDao,
     private val scrapers: List<ScraperStrategy>,
+    private val locationService: LocationService,
 ) {
     private val log = KotlinLogging.logger { }
 
@@ -70,6 +73,8 @@ class ScrapeService(
 
             log.info { "Successfully scraped and stored data for vote option ${target.voteOptionId}" }
 
+            data.location?.let { storeLocation(target.voteOptionId, it) }
+
             // Return success but indicate if picture is missing
             if (pictureLocalId == null) {
                 ScrapeResult.failure("Data saved but picture download failed")
@@ -80,6 +85,16 @@ class ScrapeService(
             log.error(e) { "Error storing scraped data for vote option ${target.voteOptionId}" }
             ScrapeResult.failure("Data storage failed: ${e.message}")
         }
+    }
+
+    // The scrape result stands even if the location cannot be stored; it can still be set by hand
+    private fun storeLocation(
+        voteOptionId: Long,
+        location: ScrapedLocation,
+    ) {
+        runCatching {
+            locationService.upsertScraped(voteOptionId, location)
+        }.onFailure { log.error(it) { "Could not store the location of vote option $voteOptionId" } }
     }
 
     // Synchronized because a manual refresh can overlap with the retry scheduler

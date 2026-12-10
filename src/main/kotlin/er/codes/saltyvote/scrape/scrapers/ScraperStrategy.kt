@@ -1,5 +1,6 @@
 package er.codes.saltyvote.scrape.scrapers
 
+import er.codes.saltyvote.location.model.ScrapedLocation
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 
 /**
@@ -30,11 +31,13 @@ interface ScraperStrategy {
 }
 
 /**
- * Common data structure for scraped property information
+ * Common data structure for scraped property information.
+ * The location fields are only filled when the page carries them as metadata.
  */
 data class ScrapedData(
     val name: String,
     val pictureUrl: String,
     val starRating: Double,
     val reviewCount: Int,
+    val location: ScrapedLocation? = null,
 )

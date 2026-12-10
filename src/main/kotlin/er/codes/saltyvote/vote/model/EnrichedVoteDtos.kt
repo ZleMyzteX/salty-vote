@@ -1,5 +1,6 @@
 package er.codes.saltyvote.vote.model
 
+import er.codes.saltyvote.location.model.OptionLocationDto
 import java.math.BigDecimal
 
 /**
@@ -26,6 +27,8 @@ data class AirbnbVoteOptionEnrichedDto(
     val canEdit: Boolean,
     // Only filled for managers (creator/collaborators)
     val createdByUsername: String?,
+    // Null until the listing yielded a location or a user set one
+    val location: OptionLocationDto? = null,
 )
 
 /**

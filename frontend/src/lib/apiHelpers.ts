@@ -10,6 +10,7 @@ import {
   VoteSubmissionControllerApi,
   VoteCollaboratorControllerApi,
   EnrichedVoteControllerApi,
+  LocationControllerApi,
 } from "../generated/apis";
 
 /**
@@ -18,6 +19,11 @@ import {
  */
 export function getApiBaseUrl(): string {
   return import.meta.env.VITE_API_BASE_URL || "";
+}
+
+/** URL of an option's downloaded listing picture */
+export function optionPictureUrl(optionId: number): string {
+  return `${getApiBaseUrl()}/api/v1/votes/airbnb/enriched/options/${optionId}/picture`;
 }
 
 /**
@@ -62,6 +68,13 @@ export function getVoteCollaboratorApi(): VoteCollaboratorControllerApi {
  */
 export function getEnrichedVoteApi(): EnrichedVoteControllerApi {
   return new EnrichedVoteControllerApi(getApiConfig());
+}
+
+/**
+ * Creates an instance of LocationControllerApi (option locations, geocoding, travel origin, map)
+ */
+export function getLocationApi(): LocationControllerApi {
+  return new LocationControllerApi(getApiConfig());
 }
 
 /**

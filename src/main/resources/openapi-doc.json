@@ -12,6 +12,126 @@
         }
     ],
     "paths": {
+        "/api/v1/votes/{voteId}/options/{optionId}/location": {
+            "get": {
+                "tags": [
+                    "location-controller"
+                ],
+                "operationId": "getOptionLocation",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OptionLocationDto"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "location-controller"
+                ],
+                "operationId": "setOptionLocation",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetLocationDto"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OptionLocationDto"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "location-controller"
+                ],
+                "operationId": "deleteOptionLocation",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {}
+                    }
+                }
+            }
+        },
         "/api/v1/votes/airbnb/{voteId}": {
             "get": {
                 "tags": [
@@ -337,40 +457,6 @@
                 }
             }
         },
-        "/api/v1/votes/airbnb/{voteId}/options/{optionId}/rescrape": {
-            "post": {
-                "tags": [
-                    "vote-creation-controller"
-                ],
-                "operationId": "rescrapeVoteOption",
-                "parameters": [
-                    {
-                        "name": "voteId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    },
-                    {
-                        "name": "optionId",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "format": "int64"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "content": {}
-                    }
-                }
-            }
-        },
         "/api/v1/votes/airbnb/{voteId}/options": {
             "post": {
                 "tags": [
@@ -412,6 +498,40 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/api/v1/votes/airbnb/{voteId}/options/{optionId}/rescrape": {
+            "post": {
+                "tags": [
+                    "vote-creation-controller"
+                ],
+                "operationId": "rescrapeVoteOption",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {}
                     }
                 }
             }
@@ -795,6 +915,82 @@
                 }
             }
         },
+        "/api/v1/travel/origin": {
+            "get": {
+                "tags": [
+                    "location-controller"
+                ],
+                "operationId": "getTravelOrigin",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TravelOriginDto"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/map/options": {
+            "get": {
+                "tags": [
+                    "location-controller"
+                ],
+                "operationId": "getMapOptions",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MapOptionDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/geocode": {
+            "get": {
+                "tags": [
+                    "location-controller"
+                ],
+                "operationId": "geocode",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/GeocodeResultDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/votes/{voteId}/collaborators/{collaboratorId}": {
             "delete": {
                 "tags": [
@@ -832,6 +1028,96 @@
     },
     "components": {
         "schemas": {
+            "SetLocationDto": {
+                "type": "object",
+                "properties": {
+                    "latitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "longitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "countryCode": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "SCRAPED",
+                            "GEOCODED",
+                            "MANUAL_PIN"
+                        ]
+                    }
+                },
+                "required": [
+                    "latitude",
+                    "longitude",
+                    "source"
+                ]
+            },
+            "OptionLocationDto": {
+                "type": "object",
+                "properties": {
+                    "latitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "longitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "countryCode": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "SCRAPED",
+                            "GEOCODED",
+                            "MANUAL_PIN"
+                        ]
+                    },
+                    "approximate": {
+                        "type": "boolean"
+                    },
+                    "straightLineKm": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "routeDistanceKm": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "routeDurationMinutes": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "routeStatus": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "approximate",
+                    "latitude",
+                    "longitude",
+                    "source",
+                    "straightLineKm"
+                ]
+            },
             "AirbnbVoteOptionData": {
                 "type": "object",
                 "properties": {
@@ -1474,6 +1760,9 @@
                     },
                     "createdByUsername": {
                         "type": "string"
+                    },
+                    "location": {
+                        "$ref": "#/components/schemas/OptionLocationDto"
                     }
                 },
                 "required": [
@@ -1585,6 +1874,87 @@
                     "email",
                     "id",
                     "username"
+                ]
+            },
+            "TravelOriginDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "latitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "longitude": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                },
+                "required": [
+                    "latitude",
+                    "longitude",
+                    "name"
+                ]
+            },
+            "MapOptionDto": {
+                "type": "object",
+                "properties": {
+                    "voteId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "voteTitle": {
+                        "type": "string"
+                    },
+                    "optionId": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "done": {
+                        "type": "boolean"
+                    },
+                    "location": {
+                        "$ref": "#/components/schemas/OptionLocationDto"
+                    }
+                },
+                "required": [
+                    "done",
+                    "label",
+                    "location",
+                    "optionId",
+                    "voteId",
+                    "voteTitle"
+                ]
+            },
+            "GeocodeResultDto": {
+                "type": "object",
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "latitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "longitude": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "city": {
+                        "type": "string"
+                    },
+                    "countryCode": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "displayName",
+                    "latitude",
+                    "longitude"
                 ]
             }
         }

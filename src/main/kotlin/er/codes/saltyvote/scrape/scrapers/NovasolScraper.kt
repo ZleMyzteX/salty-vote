@@ -182,6 +182,8 @@ class NovasolScraper(
                             pictureUrl = pictureUrl,
                             starRating = starRating,
                             reviewCount = reviewCount,
+                            // Read from the JSON-LD; no selectors on visible text for the location
+                            location = ListingMetadata.locate(document),
                         )
                     }
                 }

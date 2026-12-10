@@ -31,6 +31,9 @@ repositories {
 val jooqVer = "3.20.8"
 val springdocVer = "2.8.12"
 val kotlinLoggingVer = "7.0.13"
+
+// 1.21.3 (Spring Boot's default) speaks a Docker API version that Docker Engine 29 rejects
+extra["testcontainers.version"] = "1.21.4"
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

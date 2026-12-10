@@ -8,6 +8,7 @@ import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
 import er.codes.saltyvote.jooq.tables.pojos.Votes
+import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
 import er.codes.saltyvote.scrape.service.ScrapeRetryService
@@ -36,6 +37,7 @@ class VoteManagementService(
     private val voteCollaboratorService: VoteCollaboratorService,
     private val objectMapper: ObjectMapper,
     private val applicationEventPublisher: ApplicationEventPublisher,
+    private val locationService: LocationService,
 ) {
     @Transactional
     fun createAirbnbVote(req: CreateAirbnbVoteDto): Long {
@@ -243,6 +245,7 @@ class VoteManagementService(
         if (newLink != null) {
             // Link changed: drop the stale scraped data and scrape the new listing
             voteOptionExternalDataDao.delete(voteOptionExternalDataDao.fetchByVoteOptionId(optionId))
+            locationService.clearScraped(optionId)
             scrapeRetryService.removeSuccessfulScrape(optionId)
             applicationEventPublisher.publishEvent(ScrapeDataEvent(newLink, optionId))
         }

@@ -7,6 +7,7 @@ import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
 import er.codes.saltyvote.jooq.tables.pojos.Votes
+import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionData
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionEnrichedDto
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionResponseDto
@@ -28,6 +29,7 @@ class VoteReadService(
     private val voteCollaboratorService: VoteCollaboratorService,
     private val voteExternalDataService: VoteExternalDataService,
     private val userDao: UserDao,
+    private val locationService: LocationService,
 ) {
     fun getAirbnbVoteById(voteId: Long): VoteWithAirbnbOptionsDto {
         val vote =
@@ -83,6 +85,7 @@ class VoteReadService(
 
         // Fetch all external data in one go
         val externalDataMap = voteExternalDataService.getExternalDataForOptions(optionIds)
+        val locations = locationService.getLocationsForOptions(optionIds)
 
         // Shuffle options for random ordering when voting (not for creators/collaborators who are managing)
         val displayOptions = if (!access.isManager) options.shuffled() else options
@@ -110,6 +113,7 @@ class VoteReadService(
                         label = option.label!!,
                         data = airbnbData,
                         externalData = externalDataMap[option.id],
+                        location = locations[option.id],
                         isMine = access.isMine(option),
                         canEdit = access.canEdit(option),
                         createdByUsername = usernames[option.createdBy],

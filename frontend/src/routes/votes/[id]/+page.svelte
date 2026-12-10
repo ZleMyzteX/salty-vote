@@ -47,6 +47,7 @@
 
 	// Map and distances
 	let selectedOptionId: number | null = null;
+	let mapOpen = false;
 	let sortByDistance = false;
 	let origin: TravelOriginDto | null = null;
 	$: originName = origin?.name ?? 'the start';
@@ -66,6 +67,14 @@
 	function selectOption(optionId: number) {
 		selectedOptionId = optionId;
 		document.getElementById(`option-${optionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	// From a travel chip: highlight the option on the map, opening the map if it is collapsed
+	async function showOnMap(optionId: number) {
+		selectedOptionId = optionId;
+		mapOpen = true;
+		await tick();
+		document.getElementById('vote-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	async function startSetLocation(optionId: number) {
@@ -362,14 +371,6 @@
 			<div class="grid gap-6 lg:grid-cols-3">
 				<!-- Main Content -->
 				<div class="lg:col-span-2 space-y-6">
-					<VoteMap
-						options={vote.options}
-						{origin}
-						selectedId={selectedOptionId}
-						onSelect={selectOption}
-						onSetLocation={startSetLocation}
-					/>
-
 					<!-- Options -->
 					<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
 						<div class="mb-4 flex items-center justify-between">
@@ -464,7 +465,7 @@
 																location={option.location}
 																{originName}
 																flightNeeded={option.data.flightNeeded}
-																onSelect={() => (selectedOptionId = option.id)}
+																onSelect={() => showOnMap(option.id)}
 															/>
 															{#if option.data.airbnbPrice > 0}
 																<span>💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
@@ -528,6 +529,15 @@
 							{/each}
 						</div>
 					</div>
+
+					<VoteMap
+						options={vote.options}
+						{origin}
+						selectedId={selectedOptionId}
+						bind:open={mapOpen}
+						onSelect={selectOption}
+						onSetLocation={startSetLocation}
+					/>
 				</div>
 
 				<!-- Sidebar -->

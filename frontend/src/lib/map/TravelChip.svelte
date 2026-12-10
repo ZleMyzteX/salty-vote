@@ -30,11 +30,11 @@
 			type="button"
 			on:click|stopPropagation={onSelect}
 			title={tooltip ? `${tooltip} – show on map` : 'Show on map'}
-			class="whitespace-nowrap rounded-md text-left text-blue-300 underline decoration-dotted underline-offset-2 hover:text-blue-200"
+			class="rounded-md sm:whitespace-nowrap text-left text-blue-300 underline decoration-dotted underline-offset-2 hover:text-blue-200"
 		>
 			{text}
 		</button>
 	{:else}
-		<span class="whitespace-nowrap" title={tooltip}>{text}</span>
+		<span class="sm:whitespace-nowrap" title={tooltip}>{text}</span>
 	{/if}
 {/if}

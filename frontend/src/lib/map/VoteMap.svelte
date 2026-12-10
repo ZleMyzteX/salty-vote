@@ -11,7 +11,8 @@
 	// Offered for options without location that the user may edit
 	export let onSetLocation: ((id: number) => void) | null = null;
 
-	let open = true;
+	// Collapsed by default so the options come first; bind it to open the map from outside
+	export let open = false;
 
 	$: originName = origin?.name ?? 'the start';
 	$: markers = options
@@ -31,7 +32,7 @@
 	$: unlocated = options.filter((o) => !o.location);
 </script>
 
-<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 shadow-2xl backdrop-blur-sm sm:p-6">
+<div id="vote-map" class="scroll-mt-4 rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 shadow-2xl backdrop-blur-sm sm:p-6">
 	<button
 		type="button"
 		on:click={() => (open = !open)}

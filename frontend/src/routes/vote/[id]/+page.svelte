@@ -48,6 +48,7 @@
 
 	// Map: the option highlighted on the map and in the list
 	let selectedOptionId: number | null = null;
+	let mapOpen = false;
 	let origin: TravelOriginDto | null = null;
 	$: originName = origin?.name ?? 'the start';
 
@@ -61,6 +62,14 @@
 		document
 			.querySelector(`[data-option-id="${optionId}"]`)
 			?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	// From a travel chip: highlight the option on the map, opening the map if it is collapsed
+	async function showOnMap(optionId: number) {
+		selectedOptionId = optionId;
+		mapOpen = true;
+		await tick();
+		document.getElementById('vote-map')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	async function startSetLocation(optionId: number) {
@@ -571,15 +580,6 @@
 				</div>
 			{/if}
 
-			<div class="mb-6">
-				<VoteMap
-					options={vote.options}
-					{origin}
-					selectedId={selectedOptionId}
-					onSelect={selectOption}
-					onSetLocation={startSetLocation}
-				/>
-			</div>
 
 			<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 sm:p-6 md:p-8 shadow-2xl backdrop-blur-sm">
 				{#if vote.communityVote || vote.canAddOptions}
@@ -776,7 +776,7 @@
 														location={option.location}
 														{originName}
 														flightNeeded={option.data.flightNeeded}
-														onSelect={() => (selectedOptionId = option.id)}
+														onSelect={() => showOnMap(option.id)}
 													/>
 													{#if option.data.airbnbPrice > 0}
 														<span class="sm:whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
@@ -937,6 +937,17 @@
 						Submit Vote
 					{/if}
 				</button>
+			</div>
+
+			<div class="mt-6">
+				<VoteMap
+					options={vote.options}
+					{origin}
+					selectedId={selectedOptionId}
+					bind:open={mapOpen}
+					onSelect={selectOption}
+					onSetLocation={startSetLocation}
+				/>
 			</div>
 		{/if}
 	</div>

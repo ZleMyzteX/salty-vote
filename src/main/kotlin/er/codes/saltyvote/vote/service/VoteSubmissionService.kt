@@ -13,7 +13,6 @@ import er.codes.saltyvote.jooq.tables.pojos.VoteSubmissionEntries
 import er.codes.saltyvote.jooq.tables.pojos.VoteSubmissions
 import er.codes.saltyvote.vote.model.IndividualVoterDto
 import er.codes.saltyvote.vote.model.VoteDetailedResultsDto
-import er.codes.saltyvote.vote.model.VoteOptionResultDto
 import er.codes.saltyvote.vote.model.VoteResultsDto
 import er.codes.saltyvote.vote.model.VoteSubmissionDto
 import er.codes.saltyvote.vote.model.VoteSubmissionEntryDto
@@ -198,58 +197,11 @@ class VoteSubmissionService(
 
         val options = voteOptionsDao.fetchByVoteId(voteId)
 
-        val results =
-            options.map { option ->
-                val optionId = option.id!!
-
-                // Get all submission entries for this option across all submissions
-                val allSubmissionIds = submissions.mapNotNull { it.id }
-                val entries =
-                    allSubmissionIds.flatMap { submissionId ->
-                        voteSubmissionEntriesDao
-                            .fetchBySubmissionId(submissionId)
-                            .filter { it.optionId == optionId }
-                    }
-
-                val voteCount = entries.count { it.selected == true }
-                val percentage =
-                    if (totalSubmissions > 0) {
-                        (voteCount.toDouble() / totalSubmissions) * 100
-                    } else {
-                        0.0
-                    }
-
-                // For ranking votes, calculate average rank (lower is better)
-                val rankedEntries = entries.mapNotNull { it.rank }
-                val averageRank =
-                    if (rankedEntries.isNotEmpty()) {
-                        rankedEntries.average()
-                    } else {
-                        null
-                    }
-
-                VoteOptionResultDto(
-                    optionId = optionId,
-                    label = option.label!!,
-                    voteCount = voteCount,
-                    percentage = percentage,
-                    averageRank = averageRank,
-                )
-            }
-
-        // Sort results: for ranking votes, sort by average rank (ascending), otherwise by vote count (descending)
-        val sortedResults =
-            if (vote.voteType == er.codes.saltyvote.jooq.enums.VoteType.RANKING) {
-                results.sortedBy { it.averageRank ?: Double.MAX_VALUE }
-            } else {
-                results.sortedByDescending { it.voteCount }
-            }
-
         return VoteResultsDto(
             voteId = voteId,
             title = vote.title!!,
             totalSubmissions = totalSubmissions,
-            results = sortedResults,
+            results = tallyResults(vote.voteType!!, options, submissions.map { entriesOf(it) }),
         )
     }
 
@@ -305,61 +257,19 @@ class VoteSubmissionService(
                 }
             }
 
-        // Calculate aggregate results
         val totalSubmissions = submissions.size
-        val results =
-            options.map { option ->
-                val optionId = option.id!!
-
-                val allSubmissionIds = submissions.mapNotNull { it.id }
-                val entries =
-                    allSubmissionIds.flatMap { submissionId ->
-                        voteSubmissionEntriesDao
-                            .fetchBySubmissionId(submissionId)
-                            .filter { it.optionId == optionId }
-                    }
-
-                val voteCount = entries.count { it.selected == true }
-                val percentage =
-                    if (totalSubmissions > 0) {
-                        (voteCount.toDouble() / totalSubmissions) * 100
-                    } else {
-                        0.0
-                    }
-
-                val rankedEntries = entries.mapNotNull { it.rank }
-                val averageRank =
-                    if (rankedEntries.isNotEmpty()) {
-                        rankedEntries.average()
-                    } else {
-                        null
-                    }
-
-                VoteOptionResultDto(
-                    optionId = optionId,
-                    label = option.label!!,
-                    voteCount = voteCount,
-                    percentage = percentage,
-                    averageRank = averageRank,
-                )
-            }
-
-        val sortedResults =
-            if (vote.voteType == er.codes.saltyvote.jooq.enums.VoteType.RANKING) {
-                results.sortedBy { it.averageRank ?: Double.MAX_VALUE }
-            } else {
-                results.sortedByDescending { it.voteCount }
-            }
 
         return VoteDetailedResultsDto(
             voteId = voteId,
             title = vote.title!!,
             voteType = vote.voteType!!,
             totalSubmissions = totalSubmissions,
-            results = sortedResults,
+            results = tallyResults(vote.voteType!!, options, submissions.map { entriesOf(it) }),
             individualVoters = individualVoters,
         )
     }
+
+    private fun entriesOf(submission: VoteSubmissions) = voteSubmissionEntriesDao.fetchBySubmissionId(submission.id!!)
 
     private fun getCurrentUserIfAuthenticated(): UserEntity? {
         val authentication = SecurityContextHolder.getContext().authentication

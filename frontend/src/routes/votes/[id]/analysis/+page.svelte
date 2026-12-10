@@ -87,24 +87,35 @@
 		calculateInstantRunoff();
 	}
 
+	// One ballot per voter, mapping every option to its position, so the numbers agree with the results page.
+	// Positions are renumbered because deleted options leave gaps, and an option the voter did not rank,
+	// because it was added after they voted, counts as last place.
+	function getBallots(): Map<number, number>[] {
+		if (!results) return [];
+
+		const optionIds = results.results.map(r => r.optionId);
+
+		return results.individualVoters.map(voter => {
+			const ranked = voter.rankings
+				.filter(r => optionIds.includes(r.optionId) && r.rank !== undefined)
+				.sort((a, b) => (a.rank || 0) - (b.rank || 0));
+			const ballot = new Map(optionIds.map(optionId => [optionId, optionIds.length]));
+			ranked.forEach((ranking, index) => ballot.set(ranking.optionId, index + 1));
+			return ballot;
+		});
+	}
+
 	// Borda Count: Assigns points based on ranking position
 	function calculateBordaCount() {
 		if (!results) return;
 
 		const optionScores = new Map<number, number>();
-		const optionLabels = new Map<number, string>();
+		const optionLabels = new Map(results.results.map(r => [r.optionId, r.label]));
 		const numOptions = results.results.length;
 
-		results.individualVoters.forEach(voter => {
-			voter.rankings.forEach(ranking => {
-				if (ranking.rank !== undefined) {
-					const points = numOptions - ranking.rank;
-					optionScores.set(
-						ranking.optionId,
-						(optionScores.get(ranking.optionId) || 0) + points
-					);
-					optionLabels.set(ranking.optionId, ranking.optionLabel);
-				}
+		getBallots().forEach(ballot => {
+			ballot.forEach((rank, optionId) => {
+				optionScores.set(optionId, (optionScores.get(optionId) || 0) + numOptions - rank);
 			});
 		});
 
@@ -131,6 +142,8 @@
 			labels.set(r.optionId, r.label);
 		});
 
+		const ballots = getBallots();
+
 		// Compare each pair of options
 		for (let i = 0; i < options.length; i++) {
 			for (let j = i + 1; j < options.length; j++) {
@@ -140,9 +153,9 @@
 				let option1Wins = 0;
 				let option2Wins = 0;
 
-				results.individualVoters.forEach(voter => {
-					const rank1 = voter.rankings.find(r => r.optionId === option1)?.rank;
-					const rank2 = voter.rankings.find(r => r.optionId === option2)?.rank;
+				ballots.forEach(ballot => {
+					const rank1 = ballot.get(option1);
+					const rank2 = ballot.get(option2);
 
 					if (rank1 !== undefined && rank2 !== undefined) {
 						if (rank1 < rank2) option1Wins++;
@@ -206,18 +219,16 @@
 		});
 
 		// Collect ranking data
-		results.individualVoters.forEach(voter => {
-			voter.rankings.forEach(ranking => {
-				if (ranking.rank !== undefined) {
-					const metric = metrics.get(ranking.optionId);
-					if (metric) {
-						metric.totalRank += ranking.rank;
-						metric.count++;
-						if (ranking.rank === 1) metric.topChoices++;
-						if (ranking.rank <= 3) metric.top3++;
-						if (ranking.rank > numOptions - 3) metric.bottom3++;
-						if (ranking.rank <= halfPoint) metric.topHalf++;
-					}
+		getBallots().forEach(ballot => {
+			ballot.forEach((rank, optionId) => {
+				const metric = metrics.get(optionId);
+				if (metric) {
+					metric.totalRank += rank;
+					metric.count++;
+					if (rank === 1) metric.topChoices++;
+					if (rank <= 3) metric.top3++;
+					if (rank > numOptions - 3) metric.bottom3++;
+					if (rank <= halfPoint) metric.topHalf++;
 				}
 			});
 		});
@@ -721,6 +732,7 @@
 								<li><strong>Approval:</strong> Percentage who ranked it in the top half</li>
 								<li><strong>Head-to-Head:</strong> Number of pairwise victories</li>
 							</ul>
+							<p class="mt-2">An option added after someone voted counts as their last place, except in Instant Runoff, where their vote never transfers to it.</p>
 						</div>
 					</div>
 				</div>

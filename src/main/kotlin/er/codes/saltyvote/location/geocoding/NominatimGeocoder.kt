@@ -46,9 +46,12 @@ class NominatimGeocoder(
         val key = "${query.trim().lowercase().replace(WHITESPACE, " ")}|${countryCode?.lowercase().orEmpty()}"
         cached(key)?.let { return it }
 
-        val results = throttled { request(query.trim(), countryCode) }
-        synchronized(cache) { cache[key] = CachedResult(results, Instant.now()) }
-        return results
+        return synchronized(throttleLock) {
+            // A caller queued before this one may have searched the same text
+            cached(key) ?: throttled { request(query.trim(), countryCode) }.also { results ->
+                synchronized(cache) { cache[key] = CachedResult(results, Instant.now()) }
+            }
+        }
     }
 
     private fun cached(key: String): List<GeocodeResult>? =

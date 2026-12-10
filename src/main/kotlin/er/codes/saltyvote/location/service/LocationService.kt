@@ -6,10 +6,12 @@ import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptionLocation
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
+import er.codes.saltyvote.jooq.tables.pojos.Votes
 import er.codes.saltyvote.jooq.tables.references.VOTES
 import er.codes.saltyvote.jooq.tables.references.VOTE_OPTIONS
 import er.codes.saltyvote.jooq.tables.references.VOTE_OPTION_LOCATION
 import er.codes.saltyvote.location.TravelProperties
+import er.codes.saltyvote.location.geo.CountryCode
 import er.codes.saltyvote.location.geo.GeoPoint
 import er.codes.saltyvote.location.geo.Haversine
 import er.codes.saltyvote.location.geocoding.Geocoder
@@ -66,22 +68,23 @@ class LocationService(
         requireEditRights(voteId, optionId, userId)
         val location = validated(request)
 
-        write(
-            VoteOptionLocation(
-                voteOptionId = optionId,
-                latitude = location.latitude,
-                longitude = location.longitude,
-                city = location.city,
-                countryCode = location.countryCode,
-                displayName = location.displayName,
-                source = location.source,
-                approximate = false,
-                updatedBy = userId,
-            ),
-            onlyOverScraped = false,
-        )
+        val written =
+            write(
+                VoteOptionLocation(
+                    voteOptionId = optionId,
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    city = location.city,
+                    countryCode = location.countryCode,
+                    displayName = location.displayName,
+                    source = location.source,
+                    approximate = false,
+                    updatedBy = userId,
+                ),
+                onlyOverScraped = false,
+            )!!
         eventPublisher.publishEvent(LocationChangedEvent(optionId))
-        return getLocation(voteId, optionId)
+        return toDto(written)
     }
 
     fun deleteLocation(
@@ -103,11 +106,12 @@ class LocationService(
     ) {
         val existing = locationDao.fetchOneByVoteOptionId(optionId)
         if (existing != null && existing.source != LocationSource.SCRAPED) return
+        if (existing != null && isSameCity(existing, scraped)) return
 
         val location = resolve(optionId, scraped) ?: return
         if (existing != null && sameLocation(existing, location)) return
 
-        if (write(location, onlyOverScraped = true)) {
+        if (write(location, onlyOverScraped = true) != null) {
             eventPublisher.publishEvent(LocationChangedEvent(optionId))
         }
     }
@@ -122,6 +126,8 @@ class LocationService(
             .and(VOTE_OPTION_LOCATION.SOURCE.eq(LocationSource.SCRAPED))
             .execute()
     }
+
+    fun hasLocation(optionId: Long): Boolean = locationDao.existsById(optionId)
 
     fun getLocationsForOptions(optionIds: Collection<Long>): Map<Long, OptionLocationDto> {
         if (optionIds.isEmpty()) return emptyMap()
@@ -234,12 +240,12 @@ class LocationService(
     /**
      * Inserts or replaces the location and drops the cached route of the previous one.
      * The precedence check is part of the statement, so a scrape that finished late cannot overwrite a user's pin.
-     * @return whether a row was written
+     * @return the written row, null if a user's location was kept
      */
     private fun write(
         location: VoteOptionLocation,
         onlyOverScraped: Boolean,
-    ): Boolean {
+    ): VoteOptionLocation? {
         location.updatedAt = OffsetDateTime.now()
         val record = dsl.newRecord(VOTE_OPTION_LOCATION, location)
         val upsert =
@@ -249,14 +255,29 @@ class LocationService(
                 .onConflict(VOTE_OPTION_LOCATION.VOTE_OPTION_ID)
                 .doUpdate()
                 .set(record)
-        val written =
+        val guarded =
             if (onlyOverScraped) {
-                upsert.where(VOTE_OPTION_LOCATION.SOURCE.eq(LocationSource.SCRAPED)).execute()
+                upsert.where(
+                    VOTE_OPTION_LOCATION.SOURCE.eq(LocationSource.SCRAPED),
+                )
             } else {
-                upsert.execute()
+                upsert
             }
-        return written > 0
+        return guarded.returning().fetchOne()?.into(VoteOptionLocation::class.java)
     }
+
+    /**
+     * The stored location is the centre of the same city the listing names: geocoding it again would give the
+     * same point, at the cost of a throttled request after every restart (the geocoder cache is in memory).
+     */
+    private fun isSameCity(
+        existing: VoteOptionLocation,
+        scraped: ScrapedLocation,
+    ) = scraped.latitude == null &&
+        existing.approximate == true &&
+        scraped.city != null &&
+        existing.city == scraped.city &&
+        (scraped.countryCode == null || existing.countryCode == scraped.countryCode)
 
     private fun sameLocation(
         existing: VoteOptionLocation,
@@ -274,17 +295,18 @@ class LocationService(
         if (request.source == LocationSource.SCRAPED) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Source must be GEOCODED or MANUAL_PIN")
         }
-        val countryCode = request.countryCode?.trim()?.ifBlank { null }
-        if (countryCode != null && !COUNTRY_CODE.matches(countryCode)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Country code must be ISO 3166-1 alpha-2")
-        }
+        val countryCode =
+            request.countryCode?.ifBlank { null }?.let {
+                CountryCode.normalize(it)
+                    ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Country code must be ISO 3166-1 alpha-2")
+            }
         return request.copy(
             city =
                 request.city
                     ?.trim()
                     ?.ifBlank { null }
                     ?.take(MAX_TEXT_LENGTH),
-            countryCode = countryCode?.uppercase(),
+            countryCode = countryCode,
             displayName =
                 request.displayName
                     ?.trim()
@@ -298,8 +320,7 @@ class LocationService(
         optionId: Long,
         userId: UUID,
     ) {
-        val option = getOptionOrThrow(voteId, optionId)
-        val vote = votesDao.fetchOneById(voteId)!!
+        val (vote, option) = getOptionOrThrow(voteId, optionId)
         if (!voteCollaboratorService.canEditOption(vote, option, userId)) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You are not allowed to change this option's location")
         }
@@ -308,19 +329,19 @@ class LocationService(
     private fun getOptionOrThrow(
         voteId: Long,
         optionId: Long,
-    ): VoteOptions {
-        votesDao.fetchOneById(voteId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Vote not found")
+    ): Pair<Votes, VoteOptions> {
+        val vote =
+            votesDao.fetchOneById(voteId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Vote not found")
         val option =
             voteOptionsDao.fetchOneById(optionId)
                 ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Option not found")
         if (option.voteId != voteId) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option does not belong to this vote")
         }
-        return option
+        return vote to option
     }
 
     private companion object {
-        val COUNTRY_CODE = Regex("[A-Za-z]{2}")
         const val MAX_TEXT_LENGTH = 300
         const val ORIGIN_TOLERANCE = 1e-6
     }

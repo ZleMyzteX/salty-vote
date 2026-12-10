@@ -126,6 +126,8 @@ class ScrapeRetryService(
         return failedScrapes.values.toList()
     }
 
+    fun isQueued(voteOptionId: Long): Boolean = failedScrapes.containsKey(voteOptionId)
+
     /**
      * Get the current size of the failed scrapes queue
      */

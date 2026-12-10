@@ -5,7 +5,8 @@
 	import { travelOrigin } from '$lib/map/location';
 	import { optionMarker } from '$lib/map/markers';
 	import TravelChip from '$lib/map/TravelChip.svelte';
-	import { compareByDistance, DRIVE_BAND_COLOURS, DRIVE_BAND_LABELS, type DriveBand } from '$lib/map/travel';
+	import MapLegend from '$lib/map/MapLegend.svelte';
+	import { compareByDistance } from '$lib/map/travel';
 	import type { MapOptionDto, TravelOriginDto } from '../../generated/models';
 
 	let options: MapOptionDto[] = [];
@@ -36,7 +37,6 @@
 	$: markers = shown.map((o) =>
 		optionMarker({ id: o.optionId, label: `${o.label} (${o.voteTitle})`, location: o.location }, originName)
 	);
-	const bands = Object.keys(DRIVE_BAND_COLOURS) as DriveBand[];
 
 	function select(id: number) {
 		selectedId = id;
@@ -83,15 +83,7 @@
 			</div>
 
 			<ListingMap {markers} {origin} {selectedId} onSelect={select} ariaLabel="Map of all listings of all votes" />
-			<div class="mt-2 flex flex-wrap gap-3 text-xs text-gray-400">
-				<span>🏠 {originName}</span>
-				{#each bands as band}
-					<span class="flex items-center gap-1">
-						<span class="inline-block h-3 w-3 rounded-full" style="background: {DRIVE_BAND_COLOURS[band]}"></span>
-						{DRIVE_BAND_LABELS[band]}
-					</span>
-				{/each}
-			</div>
+			<MapLegend {originName} />
 
 			<ul class="mt-6 space-y-2">
 				{#each shown as option (option.optionId)}

@@ -157,7 +157,7 @@ jooq {
     configuration {
         jdbc {
             driver = "org.postgresql.Driver"
-            url = "jdbc:postgresql://localhost:5432/saltyvote_db"
+            url = "jdbc:postgresql://localhost:5434/saltyvote_db"
             user = "saltyvote"
             password = "totally-secure-password"
         }

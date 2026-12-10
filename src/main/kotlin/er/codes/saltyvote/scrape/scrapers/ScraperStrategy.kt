@@ -1,5 +1,6 @@
 package er.codes.saltyvote.scrape.scrapers
 
+import er.codes.saltyvote.location.model.ScrapedLocation
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 
 /**
@@ -38,11 +39,5 @@ data class ScrapedData(
     val pictureUrl: String,
     val starRating: Double,
     val reviewCount: Int,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    val city: String? = null,
-    // ISO 3166-1 alpha-2, uppercase
-    val countryCode: String? = null,
-    // The site deliberately shifts the pin (Airbnb does, by a few hundred metres)
-    val locationApproximate: Boolean = false,
+    val location: ScrapedLocation? = null,
 )

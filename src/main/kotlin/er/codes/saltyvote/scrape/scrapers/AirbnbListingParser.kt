@@ -2,6 +2,7 @@ package er.codes.saltyvote.scrape.scrapers
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import er.codes.saltyvote.location.model.ScrapedLocation
 import org.jsoup.nodes.Document
 
 /**
@@ -16,7 +17,9 @@ object AirbnbListingParser {
     fun parse(document: Document): ScrapedData? {
         val data = parseJsonLd(document) ?: parseOpenGraph(document) ?: return null
         // The JSON-LD does not always carry the address, the link preview title does
-        return if (data.city == null) data.copy(city = openGraphCity(document)) else data
+        if (data.location?.city != null) return data
+        val city = openGraphCity(document) ?: return data
+        return data.copy(location = data.location?.copy(city = city) ?: ScrapedLocation(null, null, city, null, false))
     }
 
     private fun parseJsonLd(document: Document): ScrapedData? =
@@ -31,7 +34,6 @@ object AirbnbListingParser {
         val image = listing.path("image").let { if (it.isArray) it.path(0) else it }
         val pictureUrl = image.asText().ifBlank { return null }
         val rating = listing.path("aggregateRating")
-        val coordinates = ListingMetadata.coordinates(listing)
 
         return ScrapedData(
             name = name,
@@ -39,11 +41,7 @@ object AirbnbListingParser {
             pictureUrl = if ('?' in pictureUrl) pictureUrl else "$pictureUrl?im_w=1200",
             starRating = rating.path("ratingValue").asDouble(0.0),
             reviewCount = rating.path("ratingCount").asInt(rating.path("reviewCount").asInt(0)),
-            latitude = coordinates?.latitude,
-            longitude = coordinates?.longitude,
-            city = ListingMetadata.city(listing),
-            countryCode = ListingMetadata.countryCode(listing),
-            locationApproximate = coordinates != null,
+            location = ListingMetadata.location(listing, shiftedPin = true),
         )
     }
 

@@ -21,6 +21,11 @@ export function getApiBaseUrl(): string {
   return import.meta.env.VITE_API_BASE_URL || "";
 }
 
+/** URL of an option's downloaded listing picture */
+export function optionPictureUrl(optionId: number): string {
+  return `${getApiBaseUrl()}/api/v1/votes/airbnb/enriched/options/${optionId}/picture`;
+}
+
 /**
  * Creates API configuration (no auth headers needed — handled by reverse proxy)
  */

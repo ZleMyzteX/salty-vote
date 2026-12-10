@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteCollaboratorApi, getUserApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import TravelChip from '$lib/map/TravelChip.svelte';
-	import { locationChange, toDraft, travelOrigin, trySaveLocationChange } from '$lib/map/location';
+	import { routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
 	import { compareByDistance } from '$lib/map/travel';
-	import type { VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto } from '../../../generated/models';
+	import type { TravelOriginDto, VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto } from '../../../generated/models';
 
 	// Get vote ID from URL
 	$: voteId = parseInt(String($page.params.id));
@@ -48,12 +48,13 @@
 	// Map and distances
 	let selectedOptionId: number | null = null;
 	let sortByDistance = false;
-	let originName = 'Vienna';
+	let origin: TravelOriginDto | null = null;
+	$: originName = origin?.name ?? 'the start';
 
 	onMount(() => {
 		loadVoteData();
 		shareLink = `${window.location.origin}/vote/${voteId}`;
-		travelOrigin().then((origin) => (originName = origin.name)).catch(() => {});
+		travelOrigin().then((o) => (origin = o)).catch(() => {});
 	});
 
 	$: displayedOptions = vote
@@ -67,10 +68,10 @@
 		document.getElementById(`option-${optionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 	}
 
-	function startSetLocation(optionId: number) {
+	async function startSetLocation(optionId: number) {
 		startEditOption(optionId);
-		// Wait for the form to render before scrolling to it
-		setTimeout(() => document.getElementById(`option-${optionId}`)?.scrollIntoView({ behavior: 'smooth' }), 0);
+		await tick();
+		document.getElementById(`option-${optionId}`)?.scrollIntoView({ behavior: 'smooth' });
 	}
 
 	// Only swaps the options, a full reload would close open forms
@@ -79,14 +80,10 @@
 		if (vote) vote.options = updated.options;
 	}
 
-	// The driving route is computed in the background: check a few times until it is there
-	function refreshRoutesSoon(attempt = 1) {
-		setTimeout(async () => {
-			await refreshOptions().catch(() => {});
-			const pending = vote?.options.some((o) => o.location && !o.location.routeStatus);
-			if (pending && attempt < 4) refreshRoutesSoon(attempt + 1);
-		}, 4000);
-	}
+	const refreshRoutesSoon = routePoller(async () => {
+		await refreshOptions();
+		return vote?.options;
+	});
 
 	async function loadVoteData() {
 		loading = true;
@@ -163,10 +160,7 @@
 
 		try {
 			const created = await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
-			const change = locationChange(null, values.location);
-			if (change.kind !== 'none' && created.optionId != null) {
-				const locationError = await trySaveLocationChange(voteId, created.optionId, change);
-				if (locationError) alert(locationError);
+			if (created.optionId != null && (await saveOptionLocation(voteId, created.optionId, null, values.location))) {
 				refreshRoutesSoon();
 			}
 
@@ -236,12 +230,7 @@
 				updateVoteOptionDto: toUpdateDto(values)
 			});
 			const previous = vote?.options.find((o) => o.id === editingOptionId)?.location;
-			const change = locationChange(toDraft(previous), values.location);
-			if (change.kind !== 'none') {
-				const locationError = await trySaveLocationChange(voteId, editingOptionId, change);
-				if (locationError) alert(locationError);
-				refreshRoutesSoon();
-			}
+			if (await saveOptionLocation(voteId, editingOptionId, previous, values.location)) refreshRoutesSoon();
 
 			// Reload vote data to get the updated option
 			await loadVoteData();
@@ -375,6 +364,7 @@
 				<div class="lg:col-span-2 space-y-6">
 					<VoteMap
 						options={vote.options}
+						{origin}
 						selectedId={selectedOptionId}
 						onSelect={selectOption}
 						onSetLocation={startSetLocation}

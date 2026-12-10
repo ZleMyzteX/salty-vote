@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { AirbnbExternalDataDto } from '../generated/models';
-	import { getApiBaseUrl } from './apiHelpers';
+	import { optionPictureUrl } from './apiHelpers';
 	import { onMount, onDestroy } from 'svelte';
 
 	export let externalData: AirbnbExternalDataDto | null | undefined;
@@ -68,7 +68,7 @@
 		currentFetchController = controller;
 
 		try {
-			const url = `${getApiBaseUrl()}/api/v1/votes/airbnb/enriched/options/${optionId}/picture`;
+			const url = optionPictureUrl(optionId);
 
 			const response = await fetch(url, {
 				signal: controller.signal

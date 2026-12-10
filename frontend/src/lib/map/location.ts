@@ -6,10 +6,7 @@ import type {
 } from "../../generated/models";
 
 /** A location chosen in the form, not saved yet (the option may not exist yet). */
-export type LocationDraft = Pick<
-  OptionLocationDto,
-  "latitude" | "longitude" | "city" | "countryCode" | "displayName"
-> & { source: OptionLocationDto["source"] };
+export type LocationDraft = SetLocationDto;
 
 export type LocationChange =
   | { kind: "none" }
@@ -38,53 +35,61 @@ export function locationChange(
     initial.source === current.source;
   // Only user choices are sent; a scraped location the user left alone stays scraped
   if (same || current.source === "SCRAPED") return { kind: "none" };
-  return {
-    kind: "set",
-    dto: {
-      latitude: current.latitude,
-      longitude: current.longitude,
-      city: current.city,
-      countryCode: current.countryCode,
-      displayName: current.displayName,
-      source: current.source,
-    },
-  };
-}
-
-export async function saveLocationChange(
-  voteId: number,
-  optionId: number,
-  change: LocationChange
-): Promise<void> {
-  const api = getLocationApi();
-  if (change.kind === "set") {
-    await api.setOptionLocation({
-      voteId,
-      optionId,
-      setLocationDto: change.dto,
-    });
-  } else if (change.kind === "clear") {
-    await api.deleteOptionLocation({ voteId, optionId });
-  }
+  return { kind: "set", dto: current };
 }
 
 /**
- * Saves the location after the option itself was saved. Returns an error message instead of throwing:
- * the option is stored either way, and a retry of the whole form would create it twice.
+ * Saves the location after the option itself was saved, and alerts instead of throwing: the option is
+ * stored either way, and a retry of the whole form would create it twice. Returns whether anything changed.
  */
-export async function trySaveLocationChange(
+export async function saveOptionLocation(
   voteId: number,
   optionId: number,
-  change: LocationChange
-): Promise<string | null> {
+  previous: OptionLocationDto | undefined | null,
+  current: LocationDraft | null
+): Promise<boolean> {
+  const change = locationChange(toDraft(previous), current);
+  if (change.kind === "none") return false;
   try {
-    await saveLocationChange(voteId, optionId, change);
-    return null;
+    const api = getLocationApi();
+    if (change.kind === "set") {
+      await api.setOptionLocation({
+        voteId,
+        optionId,
+        setLocationDto: change.dto,
+      });
+    } else {
+      await api.deleteOptionLocation({ voteId, optionId });
+    }
   } catch (err) {
-    return `The option was saved, but its location was not: ${await handleApiError(
-      err
-    )}`;
+    alert(
+      `The option was saved, but its location was not: ${await handleApiError(
+        err
+      )}`
+    );
   }
+  return true;
+}
+
+/**
+ * The driving route is computed in the background. The returned function re-fetches the options a few
+ * times until no route is pending; calling it again restarts the single polling chain.
+ */
+export function routePoller(
+  refresh: () => Promise<{ location?: OptionLocationDto }[] | undefined>
+): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const poll = (attempt: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const options = await refresh().catch(() => undefined);
+      const pending = options?.some(
+        (o) => o.location && !o.location.routeStatus
+      );
+      if (pending && attempt < 4) poll(attempt + 1);
+    }, 4000);
+  };
+  return () => poll(1);
 }
 
 let originRequest: Promise<TravelOriginDto> | null = null;

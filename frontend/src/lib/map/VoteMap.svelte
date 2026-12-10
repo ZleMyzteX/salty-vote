@@ -1,23 +1,17 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import type { AirbnbVoteOptionEnrichedDto, TravelOriginDto } from '../../generated/models';
 	import ListingMap from './ListingMap.svelte';
-	import { travelOrigin } from './location';
+	import MapLegend from './MapLegend.svelte';
 	import { optionMarker } from './markers';
-	import { DRIVE_BAND_COLOURS, DRIVE_BAND_LABELS, type DriveBand } from './travel';
 
 	export let options: AirbnbVoteOptionEnrichedDto[];
+	export let origin: TravelOriginDto | null;
 	export let selectedId: number | null = null;
 	export let onSelect: (id: number) => void;
 	// Offered for options without location that the user may edit
 	export let onSetLocation: ((id: number) => void) | null = null;
 
 	let open = true;
-	let origin: TravelOriginDto | null = null;
-
-	onMount(async () => {
-		origin = await travelOrigin().catch(() => null);
-	});
 
 	$: originName = origin?.name ?? 'the start';
 	$: markers = options
@@ -35,7 +29,6 @@
 			)
 		);
 	$: unlocated = options.filter((o) => !o.location);
-	const bands = Object.keys(DRIVE_BAND_COLOURS) as DriveBand[];
 </script>
 
 <div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 shadow-2xl backdrop-blur-sm sm:p-6">
@@ -60,15 +53,7 @@
 				{onSelect}
 				ariaLabel="Map of this vote's listings and the distance from {originName}"
 			/>
-			<div class="mt-2 flex flex-wrap gap-3 text-xs text-gray-400">
-				<span>🏠 {originName}</span>
-				{#each bands as band}
-					<span class="flex items-center gap-1">
-						<span class="inline-block h-3 w-3 rounded-full" style="background: {DRIVE_BAND_COLOURS[band]}"></span>
-						{DRIVE_BAND_LABELS[band]}
-					</span>
-				{/each}
-			</div>
+			<MapLegend {originName} />
 
 			{#if unlocated.length > 0}
 				<div class="mt-4">

@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteSubmissionApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import TravelChip from '$lib/map/TravelChip.svelte';
-	import { locationChange, toDraft, travelOrigin, trySaveLocationChange } from '$lib/map/location';
-	import type { VoteWithEnrichedAirbnbOptionsDto, VoteSubmissionDto, VoteSubmissionEntryDto } from '../../../generated/models';
+	import { routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
+	import type { TravelOriginDto, VoteWithEnrichedAirbnbOptionsDto, VoteSubmissionDto, VoteSubmissionEntryDto } from '../../../generated/models';
 
 	// Get vote ID from URL
 	$: voteId = parseInt(String($page.params.id));
@@ -48,11 +48,12 @@
 
 	// Map: the option highlighted on the map and in the list
 	let selectedOptionId: number | null = null;
-	let originName = 'Vienna';
+	let origin: TravelOriginDto | null = null;
+	$: originName = origin?.name ?? 'the start';
 
 	onMount(() => {
 		loadVote();
-		travelOrigin().then((origin) => (originName = origin.name)).catch(() => {});
+		travelOrigin().then((o) => (origin = o)).catch(() => {});
 	});
 
 	function selectOption(optionId: number) {
@@ -62,22 +63,16 @@
 			?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 	}
 
-	function startSetLocation(optionId: number) {
+	async function startSetLocation(optionId: number) {
 		startEditEntry(optionId);
-		setTimeout(
-			() => document.querySelector(`[data-option-id="${optionId}"]`)?.scrollIntoView({ behavior: 'smooth' }),
-			0
-		);
+		await tick();
+		document.querySelector(`[data-option-id="${optionId}"]`)?.scrollIntoView({ behavior: 'smooth' });
 	}
 
-	// The driving route is computed in the background: check a few times until it is there
-	function refreshRoutesSoon(attempt = 1) {
-		setTimeout(async () => {
-			await refreshOptions().catch(() => {});
-			const pending = vote?.options.some((o) => o.location && !o.location.routeStatus);
-			if (pending && attempt < 4) refreshRoutesSoon(attempt + 1);
-		}, 4000);
-	}
+	const refreshRoutesSoon = routePoller(async () => {
+		await refreshOptions();
+		return vote?.options;
+	});
 
 	async function loadVote() {
 		loading = true;
@@ -183,10 +178,7 @@
 
 		try {
 			const created = await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
-			const change = locationChange(null, values.location);
-			if (change.kind !== 'none' && created.optionId != null) {
-				const locationError = await trySaveLocationChange(voteId, created.optionId, change);
-				if (locationError) alert(locationError);
+			if (created.optionId != null && (await saveOptionLocation(voteId, created.optionId, null, values.location))) {
 				refreshRoutesSoon();
 			}
 			await refreshOptions();
@@ -222,12 +214,7 @@
 				updateVoteOptionDto: toUpdateDto(values)
 			});
 			const previous = vote?.options.find((o) => o.id === editingOptionId)?.location;
-			const change = locationChange(toDraft(previous), values.location);
-			if (change.kind !== 'none') {
-				const locationError = await trySaveLocationChange(voteId, editingOptionId, change);
-				if (locationError) alert(locationError);
-				refreshRoutesSoon();
-			}
+			if (await saveOptionLocation(voteId, editingOptionId, previous, values.location)) refreshRoutesSoon();
 			await refreshOptions();
 			cancelEditEntry();
 		} catch (err) {
@@ -587,6 +574,7 @@
 			<div class="mb-6">
 				<VoteMap
 					options={vote.options}
+					{origin}
 					selectedId={selectedOptionId}
 					onSelect={selectOption}
 					onSetLocation={startSetLocation}

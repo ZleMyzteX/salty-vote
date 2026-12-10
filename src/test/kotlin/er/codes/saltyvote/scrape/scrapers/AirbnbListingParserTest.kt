@@ -1,5 +1,6 @@
 package er.codes.saltyvote.scrape.scrapers
 
+import er.codes.saltyvote.location.model.ScrapedLocation
 import org.jsoup.Jsoup
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -26,14 +27,24 @@ class AirbnbListingParserTest {
     private fun parse(html: String) = AirbnbListingParser.parse(Jsoup.parse(html))
 
     private fun location(html: String) =
-        parse(html)!!.let { listOf(it.latitude, it.longitude, it.city, it.countryCode, it.locationApproximate) }
+        parse(html)!!.location.let {
+            listOf(
+                it?.latitude,
+                it?.longitude,
+                it?.city,
+                it?.countryCode,
+                it?.approximate ?: false,
+            )
+        }
+
+    private val medveja = ScrapedLocation(null, null, "Medveja", null, false)
 
     @Test
     fun `reads json-ld`() {
         val rating = ""","aggregateRating":{"@type":"AggregateRating","ratingValue":4.94,"ratingCount":"16"}"""
 
         assertEquals(
-            ScrapedData("Villa Floris", "https://img/1.jpeg?im_w=1200", 4.94, 16, city = "Medveja"),
+            ScrapedData("Villa Floris", "https://img/1.jpeg?im_w=1200", 4.94, 16, location = medveja),
             parse(openGraph + jsonLd(rating)),
         )
     }
@@ -45,7 +56,8 @@ class AirbnbListingParserTest {
 
     @Test
     fun `falls back to open graph`() {
-        val expected = ScrapedData("Villa Floris", "https://img/og.jpeg?im_w=720&quality=70", 4.9, 0, city = "Medveja")
+        val expected =
+            ScrapedData("Villa Floris", "https://img/og.jpeg?im_w=720&quality=70", 4.9, 0, location = medveja)
 
         assertEquals(expected, parse(openGraph))
         assertEquals(expected, parse("""<script type="application/ld+json">{broken</script>$openGraph"""))

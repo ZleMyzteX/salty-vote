@@ -98,3 +98,7 @@ export function toAddDto(values: OptionFormValues): AirbnbVoteOptionDto {
 export function toUpdateDto(values: OptionFormValues): UpdateVoteOptionDto {
   return { label: values.label.trim(), ...trimmedData(values) };
 }
+
+/** Style of the text inputs in the option form and its location editor */
+export const inputClass =
+  "w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50";

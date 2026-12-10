@@ -20,6 +20,18 @@ export function hasRoute(location: OptionLocationDto): boolean {
   );
 }
 
+/** "🚗 512 km · 5 h 40 min", or null while there is no road route */
+export function routeText(location: OptionLocationDto): string | null {
+  if (!hasRoute(location)) return null;
+  return `🚗 ${formatDistance(location.routeDistanceKm!)} · ${formatDuration(
+    location.routeDurationMinutes!
+  )}`;
+}
+
+export function straightLineText(location: OptionLocationDto): string {
+  return `📏 ${formatDistance(location.straightLineKm)} straight line`;
+}
+
 /** Why there is no driving time, for a tooltip next to the straight-line distance. */
 export function noRouteReason(location: OptionLocationDto): string {
   switch (location.routeStatus) {
@@ -64,14 +76,12 @@ export function routeHours(location: OptionLocationDto): number | null {
   return Math.round((location.routeDurationMinutes! / 60) * 10) / 10;
 }
 
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
 export function countryName(code: string | undefined | null): string | null {
   if (!code) return null;
   try {
-    return (
-      new Intl.DisplayNames(["en"], { type: "region" }).of(
-        code.toUpperCase()
-      ) ?? null
-    );
+    return regionNames.of(code.toUpperCase()) ?? null;
   } catch {
     return null;
   }

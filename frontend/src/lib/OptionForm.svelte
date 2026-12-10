@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { emptyOptionValues, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
+	import { emptyOptionValues, inputClass, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
 	import LocationEditor from '$lib/map/LocationEditor.svelte';
 	import { countryName, routeHours } from '$lib/map/travel';
 	import type { OptionLocationDto } from '../generated/models';
@@ -36,8 +36,6 @@
 		onSubmit({ ...values });
 	}
 
-	const inputClass =
-		'w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50';
 </script>
 
 <div>
@@ -88,7 +86,7 @@
 			{#if estimatedCountry && estimatedCountry !== values.country}
 				<button
 					type="button"
-					on:click={() => (values.country = estimatedCountry ?? values.country)}
+					on:click={() => (values.country = estimatedCountry!)}
 					class="mt-1 text-xs text-blue-400 hover:text-blue-300"
 				>
 					Use “{estimatedCountry}” from the location
@@ -102,7 +100,7 @@
 			{#if estimatedHours != null && estimatedHours !== values.travelTime}
 				<button
 					type="button"
-					on:click={() => (values.travelTime = estimatedHours ?? values.travelTime)}
+					on:click={() => (values.travelTime = estimatedHours!)}
 					class="mt-1 text-xs text-blue-400 hover:text-blue-300"
 					title="Driving time without breaks; your own estimate may include flights or stops"
 				>

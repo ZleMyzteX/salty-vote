@@ -3,6 +3,7 @@
 	import { ResponseError } from '../../generated/runtime';
 	import type { GeocodeResultDto } from '../../generated/models';
 	import ListingMap from './ListingMap.svelte';
+	import { inputClass } from '$lib/optionForm';
 	import type { LocationDraft } from './location';
 	import type { MapMarker } from './markers';
 	import { sourceLabel } from './travel';
@@ -77,13 +78,10 @@
 					longitude: location.longitude,
 					label: location.displayName || 'Chosen location',
 					colour: '#60a5fa',
-					popup: { title: location.displayName || 'Chosen location', lines: [] }
+					popup: { lines: [] }
 				} satisfies MapMarker
 			]
 		: [];
-
-	const inputClass =
-		'w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50';
 </script>
 
 <div class="space-y-3">
@@ -158,7 +156,6 @@
 		<p class="text-xs text-gray-400">Click the map to place the pin.</p>
 		<ListingMap
 			markers={pinMarkers}
-			editable
 			refit={false}
 			onPick={pick}
 			height="18rem"

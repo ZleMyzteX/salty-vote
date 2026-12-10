@@ -1,7 +1,7 @@
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import { onDestroy, onMount } from 'svelte';
-	import type { CircleMarker, Map as LeafletMap, LayerGroup, Polyline } from 'leaflet';
+	import type { CircleMarker, Map as LeafletMap, LayerGroup, Marker, Polyline } from 'leaflet';
 	import type { TravelOriginDto } from '../../generated/models';
 	import type { MapMarker } from './markers';
 
@@ -9,7 +9,6 @@
 	export let origin: TravelOriginDto | null = null;
 	export let selectedId: number | null = null;
 	// Clicking the map picks a point (location editor)
-	export let editable = false;
 	export let onPick: ((latitude: number, longitude: number) => void) | null = null;
 	export let onSelect: ((id: number) => void) | null = null;
 	export let height = '50vh';
@@ -23,6 +22,7 @@
 	let L: typeof import('leaflet') | null = null;
 	let map: LeafletMap | null = null;
 	let markerLayer: LayerGroup | null = null;
+	let originLayer: Marker | null = null;
 	let line: Polyline | null = null;
 	let hoveredId: number | null = null;
 	let fittedKey = '';
@@ -37,7 +37,7 @@
 		}).addTo(map);
 		markerLayer = L.layerGroup().addTo(map);
 		map.on('click', (e) => {
-			if (editable && onPick) onPick(e.latlng.lat, e.latlng.wrap().lng);
+			onPick?.(e.latlng.lat, e.latlng.wrap().lng);
 		});
 	});
 
@@ -46,34 +46,57 @@
 		map = null;
 	});
 
-	// Markers are rebuilt only when the data changes; selection and hover restyle them in place,
-	// because removing a layer closes its open popup
+	// Layers are kept per marker id and updated in place: removing a layer would close its open popup
 	let layers = new Map<number, CircleMarker>();
-	$: if (map) render(markers, origin);
+	// The latest data per id, read by the popups when they open
+	const latest = new Map<number, MapMarker>();
+	$: if (map) renderOrigin(origin);
+	$: if (map) render(markers);
 	$: if (map) highlight(markers, selectedId, hoveredId, layers);
-	$: if (container) container.style.cursor = editable ? 'crosshair' : '';
+	$: if (map) fitOnce(markers, origin);
+	$: if (container) container.style.cursor = onPick ? 'crosshair' : '';
 
-	function render(markers: MapMarker[], origin: TravelOriginDto | null) {
-		if (!L || !map || !markerLayer) return;
-		markerLayer.clearLayers();
-		const next = new Map<number, CircleMarker>();
+	function renderOrigin(origin: TravelOriginDto | null) {
+		if (!L || !markerLayer) return;
+		originLayer?.remove();
+		originLayer = null;
+		if (!origin) return;
+		originLayer = L.marker([origin.latitude, origin.longitude], {
+			icon: L.divIcon({
+				className: '',
+				html: '<div style="font-size:22px;line-height:22px;filter:drop-shadow(0 1px 2px #000)">🏠</div>',
+				iconSize: [22, 22],
+				iconAnchor: [11, 11]
+			}),
+			title: origin.name,
+			keyboard: false
+		})
+			.bindTooltip(`Start: ${origin.name}`)
+			.addTo(markerLayer);
+	}
 
-		if (origin) {
-			L.marker([origin.latitude, origin.longitude], {
-				icon: L.divIcon({
-					className: '',
-					html: '<div style="font-size:22px;line-height:22px;filter:drop-shadow(0 1px 2px #000)">🏠</div>',
-					iconSize: [22, 22],
-					iconAnchor: [11, 11]
-				}),
-				title: origin.name,
-				keyboard: false
-			})
-				.bindTooltip(`Start: ${origin.name}`)
-				.addTo(markerLayer);
+	function render(markers: MapMarker[]) {
+		if (!L || !markerLayer) return;
+		const ids = new Set(markers.map((m) => m.id));
+		for (const [id, layer] of layers) {
+			if (!ids.has(id)) {
+				layer.remove();
+				layers.delete(id);
+				latest.delete(id);
+			}
 		}
 
 		for (const marker of markers) {
+			const id = marker.id;
+			latest.set(id, marker);
+			const existing = layers.get(id);
+			if (existing) {
+				existing.setLatLng([marker.latitude, marker.longitude]);
+				existing.setStyle({ fillColor: marker.colour });
+				existing.setTooltipContent(marker.label);
+				if (existing.isPopupOpen()) existing.getPopup()?.update();
+				continue;
+			}
 			const layer = L.circleMarker([marker.latitude, marker.longitude], {
 				radius: 8,
 				color: '#111827',
@@ -82,16 +105,15 @@
 				fillOpacity: 0.9
 			})
 				.bindTooltip(marker.label)
-				.bindPopup(() => popupContent(marker), { maxWidth: 260 })
-				.on('click', () => onSelect?.(marker.id))
-				.on('mouseover', () => (hoveredId = marker.id))
+				.bindPopup(() => popupContent(latest.get(id)!), { maxWidth: 260 })
+				.on('click', () => onSelect?.(id))
+				.on('mouseover', () => (hoveredId = id))
 				.on('mouseout', () => (hoveredId = null))
 				.addTo(markerLayer);
-			next.set(marker.id, layer);
+			layers.set(id, layer);
 		}
 
-		layers = next;
-		fitOnce(markers, origin);
+		layers = layers;
 	}
 
 	function highlight(
@@ -150,7 +172,7 @@
 			root.append(img);
 		}
 		const title = document.createElement('strong');
-		title.textContent = marker.popup.title;
+		title.textContent = marker.label;
 		root.append(title);
 		for (const text of marker.popup.lines) {
 			const line = document.createElement('div');

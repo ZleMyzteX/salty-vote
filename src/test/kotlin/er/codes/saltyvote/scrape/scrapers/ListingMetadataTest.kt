@@ -1,5 +1,6 @@
 package er.codes.saltyvote.scrape.scrapers
 
+import er.codes.saltyvote.location.model.ScrapedLocation
 import org.jsoup.Jsoup
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,14 +20,14 @@ class ListingMetadataTest {
                 """{"@type":"House","geo":{"latitude":55.1,"longitude":8.5},""" +
                 """"address":{"addressLocality":"Rømø","addressCountry":"DK"}}]}"""
 
-        assertEquals(ListingLocation(55.1, 8.5, "Rømø", "DK"), locate("{broken", breadcrumbs, house))
+        assertEquals(ScrapedLocation(55.1, 8.5, "Rømø", "DK", false), locate("{broken", breadcrumbs, house))
     }
 
     @Test
     fun `an address without coordinates still counts`() {
         val house = """[{"@type":"House","address":{"addressLocality":"Rømø"}}]"""
 
-        assertEquals(ListingLocation(null, null, "Rømø", null), locate(house))
+        assertEquals(ScrapedLocation(null, null, "Rømø", null, false), locate(house))
     }
 
     @Test

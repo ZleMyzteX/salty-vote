@@ -9,7 +9,6 @@ import er.codes.saltyvote.location.model.ScrapedLocation
 import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.model.ScrapeResult
-import er.codes.saltyvote.scrape.scrapers.ScrapedData
 import er.codes.saltyvote.scrape.scrapers.ScraperStrategy
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jooq.JSONB
@@ -74,7 +73,7 @@ class ScrapeService(
 
             log.info { "Successfully scraped and stored data for vote option ${target.voteOptionId}" }
 
-            storeLocation(target.voteOptionId, data)
+            data.location?.let { storeLocation(target.voteOptionId, it) }
 
             // Return success but indicate if picture is missing
             if (pictureLocalId == null) {
@@ -91,13 +90,10 @@ class ScrapeService(
     // The scrape result stands even if the location cannot be stored; it can still be set by hand
     private fun storeLocation(
         voteOptionId: Long,
-        data: ScrapedData,
+        location: ScrapedLocation,
     ) {
         runCatching {
-            locationService.upsertScraped(
-                voteOptionId,
-                ScrapedLocation(data.latitude, data.longitude, data.city, data.countryCode, data.locationApproximate),
-            )
+            locationService.upsertScraped(voteOptionId, location)
         }.onFailure { log.error(it) { "Could not store the location of vote option $voteOptionId" } }
     }
 

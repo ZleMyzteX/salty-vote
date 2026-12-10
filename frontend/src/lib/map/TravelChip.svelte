@@ -1,23 +1,22 @@
 <script lang="ts">
 	import type { OptionLocationDto } from '../../generated/models';
-	import { formatDistance, formatDuration, hasRoute, noRouteReason } from './travel';
+	import { noRouteReason, routeText, straightLineText } from './travel';
 
 	export let location: OptionLocationDto | undefined;
-	export let originName = 'Vienna';
+	export let originName: string;
 	// With a flight, the road route is secondary: the straight line comes first
 	export let flightNeeded = false;
 	// Shows the option on the map
 	export let onSelect: (() => void) | null = null;
 
-	$: route = location && hasRoute(location)
-		? `🚗 ${formatDistance(location.routeDistanceKm!)} · ${formatDuration(location.routeDurationMinutes!)}`
+	$: route = location ? routeText(location) : null;
+	$: text = location
+		? route
+			? flightNeeded
+				? `${straightLineText(location)} · ${route} by road`
+				: `${route} from ${originName}`
+			: straightLineText(location)
 		: null;
-	$: straight = location ? `📏 ${formatDistance(location.straightLineKm)} straight line` : null;
-	$: text = route
-		? flightNeeded
-			? `${straight} · ${route} by road`
-			: `${route} from ${originName}`
-		: straight;
 	$: tooltip = location
 		? [route ? null : noRouteReason(location), location.approximate ? 'Approximate location' : null]
 				.filter(Boolean)
@@ -25,7 +24,7 @@
 		: '';
 </script>
 
-{#if location && text}
+{#if text}
 	{#if onSelect}
 		<button
 			type="button"

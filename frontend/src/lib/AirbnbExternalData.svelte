@@ -167,10 +167,10 @@
 
 {#if hasData && externalData}
 	<div class="mt-3 rounded-lg bg-gray-800/50 p-3 border border-gray-700">
-		<div class="flex items-start gap-3 min-w-0">
+		<div class="flex flex-col items-start gap-3 min-w-0 sm:flex-row">
 			<!-- Airbnb Picture from backend endpoint -->
 			{#if shouldLoadImage && !compact}
-				<div class="flex-shrink-0">
+				<div class="w-full flex-shrink-0 sm:w-auto">
 					{#if imageLoading}
 						<div class="h-20 w-20 rounded-lg bg-gray-700 flex items-center justify-center">
 							<svg class="animate-spin h-6 w-6 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -185,19 +185,19 @@
 							</svg>
 						</div>
 					{:else if imageDataUrl}
-						<button type="button" class="p-0 m-0 border-0 bg-transparent" on:click={openImageModal} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && openImageModal()} aria-label="Open image">
+						<button type="button" class="block w-full p-0 m-0 border-0 bg-transparent sm:w-auto" on:click={openImageModal} on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && openImageModal()} aria-label="Open image">
 							<img
 								src={imageDataUrl}
 								alt={externalData.title || 'Property'}
-								class="h-20 w-20 rounded-lg object-cover cursor-pointer hover:opacity-80 transition-opacity"
+								class="h-40 w-full rounded-lg object-cover cursor-pointer sm:h-20 sm:w-20 hover:opacity-80 transition-opacity"
 							/>
 						</button>
 					{/if}
 				</div>
 			{/if}
 
-			<div class="flex-1 min-w-0 overflow-hidden">
-				<div class="flex items-start justify-between gap-2 min-w-0">
+			<div class="w-full flex-1 min-w-0 overflow-hidden">
+				<div class="flex flex-col items-start gap-1 min-w-0 sm:flex-row sm:justify-between sm:gap-2">
 					<div class="flex-1 min-w-0">
 						{#if externalData.title}
 							<h4 class="text-sm font-semibold text-white break-words line-clamp-2" title={externalData.title}>
@@ -228,7 +228,7 @@
 							href={externalData.sourceUrl}
 							target="_blank"
 							rel="noopener noreferrer"
-							class="flex-shrink-0 text-xs text-blue-400 hover:text-blue-300 transition-colors whitespace-nowrap"
+							class="text-xs text-blue-400 hover:text-blue-300 transition-colors sm:flex-shrink-0 sm:whitespace-nowrap"
 						>
 							View on {platformName} →
 						</a>

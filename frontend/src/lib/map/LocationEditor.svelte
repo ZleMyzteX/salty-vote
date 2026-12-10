@@ -19,7 +19,8 @@
 
 	async function search() {
 		const q = query.trim();
-		if (q.length < 2 || searching || q === lastQuery) return;
+		// The server caches results, so searching the same text again costs no extra geocoder request
+		if (q.length < 2 || searching) return;
 		searching = true;
 		searchError = '';
 		results = null;

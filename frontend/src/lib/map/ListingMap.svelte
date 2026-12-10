@@ -1,7 +1,7 @@
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import { onDestroy, onMount } from 'svelte';
-	import type { Map as LeafletMap, LayerGroup, Polyline } from 'leaflet';
+	import type { CircleMarker, Map as LeafletMap, LayerGroup, Polyline } from 'leaflet';
 	import type { TravelOriginDto } from '../../generated/models';
 	import type { MapMarker } from './markers';
 
@@ -46,17 +46,17 @@
 		map = null;
 	});
 
-	$: if (map) render(markers, origin, selectedId, hoveredId);
+	// Markers are rebuilt only when the data changes; selection and hover restyle them in place,
+	// because removing a layer closes its open popup
+	let layers = new Map<number, CircleMarker>();
+	$: if (map) render(markers, origin);
+	$: if (map) highlight(markers, selectedId, hoveredId, layers);
 	$: if (container) container.style.cursor = editable ? 'crosshair' : '';
 
-	function render(
-		markers: MapMarker[],
-		origin: TravelOriginDto | null,
-		selectedId: number | null,
-		hoveredId: number | null
-	) {
+	function render(markers: MapMarker[], origin: TravelOriginDto | null) {
 		if (!L || !map || !markerLayer) return;
 		markerLayer.clearLayers();
+		const next = new Map<number, CircleMarker>();
 
 		if (origin) {
 			L.marker([origin.latitude, origin.longitude], {
@@ -74,11 +74,10 @@
 		}
 
 		for (const marker of markers) {
-			const selected = marker.id === selectedId;
 			const layer = L.circleMarker([marker.latitude, marker.longitude], {
-				radius: selected ? 11 : 8,
-				color: selected ? '#ffffff' : '#111827',
-				weight: selected ? 3 : 1.5,
+				radius: 8,
+				color: '#111827',
+				weight: 1.5,
 				fillColor: marker.colour,
 				fillOpacity: 0.9
 			})
@@ -88,11 +87,26 @@
 				.on('mouseover', () => (hoveredId = marker.id))
 				.on('mouseout', () => (hoveredId = null))
 				.addTo(markerLayer);
-			if (selected) layer.bringToFront();
+			next.set(marker.id, layer);
 		}
 
-		drawLine(markers.find((m) => m.id === (hoveredId ?? selectedId)), origin);
+		layers = next;
 		fitOnce(markers, origin);
+	}
+
+	function highlight(
+		markers: MapMarker[],
+		selectedId: number | null,
+		hoveredId: number | null,
+		layers: Map<number, CircleMarker>
+	) {
+		for (const [id, layer] of layers) {
+			const selected = id === selectedId;
+			layer.setRadius(selected ? 11 : 8);
+			layer.setStyle({ color: selected ? '#ffffff' : '#111827', weight: selected ? 3 : 1.5 });
+			if (selected) layer.bringToFront();
+		}
+		drawLine(markers.find((m) => m.id === (hoveredId ?? selectedId)), origin);
 	}
 
 	function drawLine(target: MapMarker | undefined, origin: TravelOriginDto | null) {

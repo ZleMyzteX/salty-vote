@@ -1,21 +1,5 @@
 import type { OptionLocationDto } from "../../generated/models";
 
-/** Great-circle distance; the same formula the server uses for `straightLineKm`. */
-export function haversineKm(
-  from: { latitude: number; longitude: number },
-  to: { latitude: number; longitude: number }
-): number {
-  const rad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = rad(to.latitude - from.latitude);
-  const dLon = rad(to.longitude - from.longitude);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(from.latitude)) *
-      Math.cos(rad(to.latitude)) *
-      Math.sin(dLon / 2) ** 2;
-  return 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, a)));
-}
-
 export function formatDistance(km: number): string {
   return `${Math.round(km).toLocaleString("en")} km`;
 }

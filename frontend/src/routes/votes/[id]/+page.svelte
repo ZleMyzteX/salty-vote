@@ -79,9 +79,13 @@
 		if (vote) vote.options = updated.options;
 	}
 
-	// The driving route is computed in the background; show it once it is likely there
-	function refreshRoutesSoon() {
-		setTimeout(() => refreshOptions().catch(() => {}), 4000);
+	// The driving route is computed in the background: check a few times until it is there
+	function refreshRoutesSoon(attempt = 1) {
+		setTimeout(async () => {
+			await refreshOptions().catch(() => {});
+			const pending = vote?.options.some((o) => o.location && !o.location.routeStatus);
+			if (pending && attempt < 4) refreshRoutesSoon(attempt + 1);
+		}, 4000);
 	}
 
 	async function loadVoteData() {

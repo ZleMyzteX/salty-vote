@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { emptyOptionValues, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
+	import LocationEditor from '$lib/map/LocationEditor.svelte';
+	import { countryName, routeHours } from '$lib/map/travel';
+	import type { OptionLocationDto } from '../generated/models';
 
 	export let initial: OptionFormValues = emptyOptionValues();
 	export let title = '';
@@ -8,12 +11,24 @@
 	export let error = '';
 	export let onSubmit: (values: OptionFormValues) => void;
 	export let onCancel: (() => void) | null = null;
+	// The saved location with its computed route, for the "use estimate" buttons
+	export let savedLocation: OptionLocationDto | undefined = undefined;
 
 	// Local copy so cancelling never mutates the caller's data
 	let values: OptionFormValues = { ...initial };
 	let validationError = '';
 
 	$: shownError = validationError || error;
+
+	// The route belongs to the saved location; once the user moves it, the estimate is stale
+	$: estimatedHours =
+		savedLocation &&
+		values.location &&
+		savedLocation.latitude === values.location.latitude &&
+		savedLocation.longitude === values.location.longitude
+			? routeHours(savedLocation)
+			: null;
+	$: estimatedCountry = countryName(values.location?.countryCode);
 
 	function handleSubmit() {
 		validationError = validateOptionValues(values) ?? '';
@@ -62,14 +77,38 @@
 			<textarea bind:value={values.disadvantages} placeholder="What are the downsides?" rows="2" class={inputClass}></textarea>
 		</div>
 
+		<div class="md:col-span-2 rounded-xl border border-gray-600 bg-gray-800/40 p-3">
+			<h4 class="mb-2 text-sm font-semibold text-gray-300">Location</h4>
+			<LocationEditor location={values.location} onChange={(location) => (values.location = location)} />
+		</div>
+
 		<div>
 			<label class="mb-2 block text-sm font-semibold text-gray-300">Country</label>
 			<input type="text" bind:value={values.country} placeholder="e.g., USA" class={inputClass} />
+			{#if estimatedCountry && estimatedCountry !== values.country}
+				<button
+					type="button"
+					on:click={() => (values.country = estimatedCountry ?? values.country)}
+					class="mt-1 text-xs text-blue-400 hover:text-blue-300"
+				>
+					Use “{estimatedCountry}” from the location
+				</button>
+			{/if}
 		</div>
 
 		<div>
 			<label class="mb-2 block text-sm font-semibold text-gray-300">Travel Time (hours)</label>
 			<input type="number" bind:value={values.travelTime} placeholder="0" class={inputClass} />
+			{#if estimatedHours != null && estimatedHours !== values.travelTime}
+				<button
+					type="button"
+					on:click={() => (values.travelTime = estimatedHours ?? values.travelTime)}
+					class="mt-1 text-xs text-blue-400 hover:text-blue-300"
+					title="Driving time without breaks; your own estimate may include flights or stops"
+				>
+					Use driving estimate ({estimatedHours} h)
+				</button>
+			{/if}
 		</div>
 
 		<div class="flex items-center">

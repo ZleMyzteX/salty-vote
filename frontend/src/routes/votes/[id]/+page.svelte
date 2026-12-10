@@ -6,6 +6,10 @@
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
+	import VoteMap from '$lib/map/VoteMap.svelte';
+	import TravelChip from '$lib/map/TravelChip.svelte';
+	import { locationChange, toDraft, travelOrigin, trySaveLocationChange } from '$lib/map/location';
+	import { compareByDistance } from '$lib/map/travel';
 	import type { VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto } from '../../../generated/models';
 
 	// Get vote ID from URL
@@ -41,10 +45,44 @@
 	// Refresh of scraped property details
 	let rescrapingOptionId: number | null = null;
 
+	// Map and distances
+	let selectedOptionId: number | null = null;
+	let sortByDistance = false;
+	let originName = 'Vienna';
+
 	onMount(() => {
 		loadVoteData();
 		shareLink = `${window.location.origin}/vote/${voteId}`;
+		travelOrigin().then((origin) => (originName = origin.name)).catch(() => {});
 	});
+
+	$: displayedOptions = vote
+		? sortByDistance
+			? [...vote.options].sort(compareByDistance)
+			: vote.options
+		: [];
+
+	function selectOption(optionId: number) {
+		selectedOptionId = optionId;
+		document.getElementById(`option-${optionId}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	function startSetLocation(optionId: number) {
+		startEditOption(optionId);
+		// Wait for the form to render before scrolling to it
+		setTimeout(() => document.getElementById(`option-${optionId}`)?.scrollIntoView({ behavior: 'smooth' }), 0);
+	}
+
+	// Only swaps the options, a full reload would close open forms
+	async function refreshOptions() {
+		const updated = await getEnrichedVoteApi().getEnrichedAirbnbVote({ voteId });
+		if (vote) vote.options = updated.options;
+	}
+
+	// The driving route is computed in the background; show it once it is likely there
+	function refreshRoutesSoon() {
+		setTimeout(() => refreshOptions().catch(() => {}), 4000);
+	}
 
 	async function loadVoteData() {
 		loading = true;
@@ -120,7 +158,13 @@
 		optionError = '';
 
 		try {
-			await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
+			const created = await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
+			const change = locationChange(null, values.location);
+			if (change.kind !== 'none' && created.optionId != null) {
+				const locationError = await trySaveLocationChange(voteId, created.optionId, change);
+				if (locationError) alert(locationError);
+				refreshRoutesSoon();
+			}
 
 			// Reload vote data to get the new option
 			await loadVoteData();
@@ -141,10 +185,8 @@
 			alert(await handleApiError(err));
 		}
 
-		// Only swap the options, a full reload would close open forms
 		try {
-			const updated = await getEnrichedVoteApi().getEnrichedAirbnbVote({ voteId });
-			if (vote) vote.options = updated.options;
+			await refreshOptions();
 		} catch (err) {
 			alert(await handleApiError(err));
 		} finally {
@@ -189,6 +231,13 @@
 				optionId: editingOptionId,
 				updateVoteOptionDto: toUpdateDto(values)
 			});
+			const previous = vote?.options.find((o) => o.id === editingOptionId)?.location;
+			const change = locationChange(toDraft(previous), values.location);
+			if (change.kind !== 'none') {
+				const locationError = await trySaveLocationChange(voteId, editingOptionId, change);
+				if (locationError) alert(locationError);
+				refreshRoutesSoon();
+			}
 
 			// Reload vote data to get the updated option
 			await loadVoteData();
@@ -320,10 +369,21 @@
 			<div class="grid gap-6 lg:grid-cols-3">
 				<!-- Main Content -->
 				<div class="lg:col-span-2 space-y-6">
+					<VoteMap
+						options={vote.options}
+						selectedId={selectedOptionId}
+						onSelect={selectOption}
+						onSetLocation={startSetLocation}
+					/>
+
 					<!-- Options -->
 					<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
 						<div class="mb-4 flex items-center justify-between">
 							<h2 class="text-xl font-bold text-white">Airbnb Options</h2>
+							<label class="ml-auto mr-3 flex cursor-pointer items-center gap-2 text-sm text-gray-300">
+								<input type="checkbox" bind:checked={sortByDistance} class="h-4 w-4 rounded border-gray-600 bg-gray-700" />
+								Sort by distance from {originName}
+							</label>
 							{#if vote.canAddOptions}
 								<button
 									on:click={() => { showAddOption = !showAddOption; optionError = ''; }}
@@ -353,14 +413,15 @@
 						{/if}
 
 						<div class="space-y-4">
-							{#each vote.options as option (option.id)}
+							{#each displayedOptions as option (option.id)}
 								{#if editingOptionId === option.id}
 									<!-- Edit Option Form -->
-									<div class="rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
+									<div id="option-{option.id}" class="rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
 										<OptionForm
 											title="Edit Option"
 											submitLabel="Update Option"
 											initial={optionToValues(option)}
+											savedLocation={option.location}
 											submitting={updatingOption}
 											error={editOptionError}
 											onSubmit={handleUpdateOption}
@@ -369,7 +430,7 @@
 									</div>
 								{:else}
 									<!-- Display Option -->
-									<div class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
+									<div id="option-{option.id}" class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {selectedOptionId === option.id ? 'ring-2 ring-blue-400' : ''} {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
 										<div class="flex items-start justify-between">
 											<div class="flex-1">
 												<div class="flex flex-wrap items-center gap-2">
@@ -405,6 +466,12 @@
 															{#if option.data.travelTime > 0}
 																<span>⏱️ {option.data.travelTime} hours</span>
 															{/if}
+															<TravelChip
+																location={option.location}
+																{originName}
+																flightNeeded={option.data.flightNeeded}
+																onSelect={() => (selectedOptionId = option.id)}
+															/>
 															{#if option.data.airbnbPrice > 0}
 																<span>💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
 															{/if}

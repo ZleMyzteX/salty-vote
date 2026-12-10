@@ -1,8 +1,10 @@
 import type {
   AirbnbVoteOptionData,
   AirbnbVoteOptionDto,
+  OptionLocationDto,
   UpdateVoteOptionDto,
 } from "../generated/models";
+import { toDraft, type LocationDraft } from "./map/location";
 
 /**
  * Editable fields of a vote option, shared by the add and edit forms
@@ -18,6 +20,8 @@ export interface OptionFormValues {
   flightNeeded: boolean;
   airbnbPrice: number;
   totalPrice: number;
+  // Saved separately, after the option itself (a new option has no id before)
+  location: LocationDraft | null;
 }
 
 export function emptyOptionValues(): OptionFormValues {
@@ -32,12 +36,14 @@ export function emptyOptionValues(): OptionFormValues {
     flightNeeded: false,
     airbnbPrice: 0,
     totalPrice: 0,
+    location: null,
   };
 }
 
 export function optionToValues(option: {
   label: string;
   data?: AirbnbVoteOptionData;
+  location?: OptionLocationDto;
 }): OptionFormValues {
   const data = option.data;
   return {
@@ -51,6 +57,7 @@ export function optionToValues(option: {
     flightNeeded: data?.flightNeeded || false,
     airbnbPrice: data?.airbnbPrice || 0,
     totalPrice: data?.totalPrice || 0,
+    location: toDraft(option.location),
   };
 }
 

@@ -6,6 +6,9 @@
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
+	import VoteMap from '$lib/map/VoteMap.svelte';
+	import TravelChip from '$lib/map/TravelChip.svelte';
+	import { locationChange, toDraft, travelOrigin, trySaveLocationChange } from '$lib/map/location';
 	import type { VoteWithEnrichedAirbnbOptionsDto, VoteSubmissionDto, VoteSubmissionEntryDto } from '../../../generated/models';
 
 	// Get vote ID from URL
@@ -43,9 +46,34 @@
 	let updatingEntry = false;
 	let editEntryError = '';
 
+	// Map: the option highlighted on the map and in the list
+	let selectedOptionId: number | null = null;
+	let originName = 'Vienna';
+
 	onMount(() => {
 		loadVote();
+		travelOrigin().then((origin) => (originName = origin.name)).catch(() => {});
 	});
+
+	function selectOption(optionId: number) {
+		selectedOptionId = optionId;
+		document
+			.querySelector(`[data-option-id="${optionId}"]`)
+			?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
+
+	function startSetLocation(optionId: number) {
+		startEditEntry(optionId);
+		setTimeout(
+			() => document.querySelector(`[data-option-id="${optionId}"]`)?.scrollIntoView({ behavior: 'smooth' }),
+			0
+		);
+	}
+
+	// The driving route is computed in the background; show it once it is likely there
+	function refreshRoutesSoon() {
+		setTimeout(() => refreshOptions().catch(() => {}), 4000);
+	}
 
 	async function loadVote() {
 		loading = true;
@@ -150,7 +178,13 @@
 		addEntryError = '';
 
 		try {
-			await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
+			const created = await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
+			const change = locationChange(null, values.location);
+			if (change.kind !== 'none' && created.optionId != null) {
+				const locationError = await trySaveLocationChange(voteId, created.optionId, change);
+				if (locationError) alert(locationError);
+				refreshRoutesSoon();
+			}
 			await refreshOptions();
 			showAddEntry = false;
 		} catch (err) {
@@ -183,6 +217,13 @@
 				optionId: editingOptionId,
 				updateVoteOptionDto: toUpdateDto(values)
 			});
+			const previous = vote?.options.find((o) => o.id === editingOptionId)?.location;
+			const change = locationChange(toDraft(previous), values.location);
+			if (change.kind !== 'none') {
+				const locationError = await trySaveLocationChange(voteId, editingOptionId, change);
+				if (locationError) alert(locationError);
+				refreshRoutesSoon();
+			}
 			await refreshOptions();
 			cancelEditEntry();
 		} catch (err) {
@@ -539,6 +580,15 @@
 				</div>
 			{/if}
 
+			<div class="mb-6">
+				<VoteMap
+					options={vote.options}
+					selectedId={selectedOptionId}
+					onSelect={selectOption}
+					onSetLocation={startSetLocation}
+				/>
+			</div>
+
 			<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-4 sm:p-6 md:p-8 shadow-2xl backdrop-blur-sm">
 				{#if vote.communityVote || vote.canAddOptions}
 					<div class="mb-4 sm:mb-6">
@@ -601,6 +651,8 @@
 									on:touchmove={handleTouchMove}
 									on:touchend={handleTouchEnd}
 									data-option-id={optionId}
+									class:ring-2={selectedOptionId === optionId}
+									class:ring-blue-400={selectedOptionId === optionId}
 									class="flex items-start gap-2 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 backdrop-blur-sm transition-all hover:shadow-lg {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/40 to-gray-800/40 hover:border-emerald-400 shadow-emerald-500/20' : isNewOption ? 'border-yellow-500 bg-gradient-to-br from-yellow-900/40 to-yellow-800/30 hover:border-yellow-400 shadow-yellow-500/20' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-blue-500'}"
 									class:opacity-50={draggedItem === optionId && !isDraggingFromHandle}
 									class:scale-105={touchedItem === optionId && isDraggingFromHandle}
@@ -670,6 +722,7 @@
 												title="Edit your entry"
 												submitLabel="Save"
 												initial={optionToValues(option)}
+												savedLocation={option.location}
 												submitting={updatingEntry}
 												error={editEntryError}
 												onSubmit={handleUpdateEntry}
@@ -727,6 +780,12 @@
 													{#if option.data.travelTime > 0}
 														<span class="whitespace-nowrap">⏱️ {option.data.travelTime} hours</span>
 													{/if}
+													<TravelChip
+														location={option.location}
+														{originName}
+														flightNeeded={option.data.flightNeeded}
+														onSelect={() => (selectedOptionId = option.id)}
+													/>
 													{#if option.data.airbnbPrice > 0}
 														<span class="whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
 													{/if}
@@ -783,6 +842,9 @@
 							<button
 								type="button"
 								on:click={() => toggleSelection(option.id)}
+								data-option-id={option.id}
+								class:ring-2={selectedOptionId === option.id}
+								class:ring-blue-400={selectedOptionId === option.id}
 								class="w-full rounded-xl border-2 p-3 sm:p-4 text-left transition-all {selections.has(option.id) ? 'border-blue-500 bg-gradient-to-br from-blue-900/40 to-blue-800/30 shadow-lg shadow-blue-500/20' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-blue-400 hover:shadow-lg'}"
 							>
 								<div class="flex items-start gap-3">
@@ -824,6 +886,7 @@
 													{#if option.data.travelTime > 0}
 														<span class="whitespace-nowrap">⏱️ {option.data.travelTime} hours</span>
 													{/if}
+													<TravelChip location={option.location} {originName} flightNeeded={option.data.flightNeeded} />
 													{#if option.data.airbnbPrice > 0}
 														<span class="whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
 													{/if}

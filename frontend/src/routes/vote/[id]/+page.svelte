@@ -484,7 +484,7 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 py-4 sm:py-8">
+<div class="min-h-screen overflow-x-hidden bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 py-4 sm:py-8">
 	<div class="mx-auto max-w-4xl px-3 sm:px-4">
 		{#if loading}
 			<div class="flex items-center justify-center py-20">
@@ -645,7 +645,7 @@
 									data-option-id={optionId}
 									class:ring-2={selectedOptionId === optionId}
 									class:ring-blue-400={selectedOptionId === optionId}
-									class="flex items-start gap-2 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 backdrop-blur-sm transition-all hover:shadow-lg {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/40 to-gray-800/40 hover:border-emerald-400 shadow-emerald-500/20' : isNewOption ? 'border-yellow-500 bg-gradient-to-br from-yellow-900/40 to-yellow-800/30 hover:border-yellow-400 shadow-yellow-500/20' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-blue-500'}"
+									class="flex min-w-0 items-start gap-2 sm:gap-4 rounded-xl border-2 p-3 sm:p-4 backdrop-blur-sm transition-all hover:shadow-lg {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/40 to-gray-800/40 hover:border-emerald-400 shadow-emerald-500/20' : isNewOption ? 'border-yellow-500 bg-gradient-to-br from-yellow-900/40 to-yellow-800/30 hover:border-yellow-400 shadow-yellow-500/20' : 'border-gray-600 bg-gradient-to-br from-gray-700/50 to-gray-800/50 hover:border-blue-500'}"
 									class:opacity-50={draggedItem === optionId && !isDraggingFromHandle}
 									class:scale-105={touchedItem === optionId && isDraggingFromHandle}
 									class:shadow-blue-500={touchedItem === optionId && isDraggingFromHandle && !isNewOption}
@@ -767,10 +767,10 @@
 												{/if}
 												<div class="flex flex-wrap gap-2 sm:gap-3">
 													{#if option.data.country}
-														<span class="whitespace-nowrap">📍 {option.data.country}</span>
+														<span class="sm:whitespace-nowrap">📍 {option.data.country}</span>
 													{/if}
 													{#if option.data.travelTime > 0}
-														<span class="whitespace-nowrap">⏱️ {option.data.travelTime} hours</span>
+														<span class="sm:whitespace-nowrap">⏱️ {option.data.travelTime} hours</span>
 													{/if}
 													<TravelChip
 														location={option.location}
@@ -779,15 +779,15 @@
 														onSelect={() => (selectedOptionId = option.id)}
 													/>
 													{#if option.data.airbnbPrice > 0}
-														<span class="whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
+														<span class="sm:whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
 													{/if}
 													{#if option.data.totalPrice > 0}
-														<span class="whitespace-nowrap">💵 €{option.data.totalPrice.toFixed(2)} (Total/Person)</span>
+														<span class="sm:whitespace-nowrap">💵 €{option.data.totalPrice.toFixed(2)} (Total/Person)</span>
 													{/if}
 													{#if option.data.flightNeeded}
-														<span class="whitespace-nowrap">✈️ Flight</span>
+														<span class="sm:whitespace-nowrap">✈️ Flight</span>
 													{:else}
-														<span class="whitespace-nowrap">🚗 Car</span>
+														<span class="sm:whitespace-nowrap">🚗 Car</span>
 													{/if}
 												</div>
 												{#if option.data.airbnbLink && !option.externalData}
@@ -873,22 +873,22 @@
 												{/if}
 												<div class="flex flex-wrap gap-2 sm:gap-3">
 													{#if option.data.country}
-														<span class="whitespace-nowrap">📍 {option.data.country}</span>
+														<span class="sm:whitespace-nowrap">📍 {option.data.country}</span>
 													{/if}
 													{#if option.data.travelTime > 0}
-														<span class="whitespace-nowrap">⏱️ {option.data.travelTime} hours</span>
+														<span class="sm:whitespace-nowrap">⏱️ {option.data.travelTime} hours</span>
 													{/if}
 													<TravelChip location={option.location} {originName} flightNeeded={option.data.flightNeeded} />
 													{#if option.data.airbnbPrice > 0}
-														<span class="whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
+														<span class="sm:whitespace-nowrap">💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
 													{/if}
 													{#if option.data.totalPrice > 0}
-														<span class="whitespace-nowrap">💵 €{option.data.totalPrice.toFixed(2)} (Total/Person)</span>
+														<span class="sm:whitespace-nowrap">💵 €{option.data.totalPrice.toFixed(2)} (Total/Person)</span>
 													{/if}
 													{#if option.data.flightNeeded}
-														<span class="whitespace-nowrap">✈️ Flight</span>
+														<span class="sm:whitespace-nowrap">✈️ Flight</span>
 													{:else}
-														<span class="whitespace-nowrap">🚗 Car</span>
+														<span class="sm:whitespace-nowrap">🚗 Car</span>
 													{/if}
 												</div>
 												{#if option.data.airbnbLink && !option.externalData}

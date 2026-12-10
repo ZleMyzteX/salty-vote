@@ -45,6 +45,12 @@
 
 			<!-- Action Buttons -->
 			<div class="mb-16 flex flex-wrap justify-center gap-4">
+				<a
+					href="/map"
+					class="inline-flex items-center gap-2 rounded-xl border-2 border-blue-600 bg-blue-600/20 px-6 py-3 font-bold text-blue-300 transition-all duration-300 hover:bg-blue-600/30"
+				>
+					🗺️ Map of all listings
+				</a>
 				<!-- TODO: Create disabled
 				<a
 					href="/create-vote"

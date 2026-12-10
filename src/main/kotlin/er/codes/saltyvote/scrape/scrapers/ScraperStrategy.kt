@@ -30,11 +30,19 @@ interface ScraperStrategy {
 }
 
 /**
- * Common data structure for scraped property information
+ * Common data structure for scraped property information.
+ * The location fields are only filled when the page carries them as metadata.
  */
 data class ScrapedData(
     val name: String,
     val pictureUrl: String,
     val starRating: Double,
     val reviewCount: Int,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val city: String? = null,
+    // ISO 3166-1 alpha-2, uppercase
+    val countryCode: String? = null,
+    // The site deliberately shifts the pin (Airbnb does, by a few hundred metres)
+    val locationApproximate: Boolean = false,
 )

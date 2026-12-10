@@ -7,6 +7,7 @@ import it.skrape.core.htmlDocument
 import it.skrape.fetcher.HttpFetcher
 import it.skrape.fetcher.response
 import it.skrape.fetcher.skrape
+import org.jsoup.Jsoup
 import org.springframework.stereotype.Component
 import java.io.File
 
@@ -30,6 +31,8 @@ class NovasolScraper(
                         " (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
                 }
                 response {
+                    // Same document, read as JSON-LD; no selectors on visible text for the location
+                    val location = ListingMetadata.locate(Jsoup.parse(responseBody))
                     htmlDocument {
                         // Extract property name from h1 (with fallback)
                         val propertyName =
@@ -182,6 +185,10 @@ class NovasolScraper(
                             pictureUrl = pictureUrl,
                             starRating = starRating,
                             reviewCount = reviewCount,
+                            latitude = location?.latitude,
+                            longitude = location?.longitude,
+                            city = location?.city,
+                            countryCode = location?.countryCode,
                         )
                     }
                 }

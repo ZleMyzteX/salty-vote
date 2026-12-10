@@ -13,7 +13,11 @@ object AirbnbListingParser {
     private val LISTING_TYPES = setOf("VacationRental", "Product")
     private val OG_RATING = Regex("""★\s*(\d+(?:[.,]\d+)?)""")
 
-    fun parse(document: Document): ScrapedData? = parseJsonLd(document) ?: parseOpenGraph(document)
+    fun parse(document: Document): ScrapedData? {
+        val data = parseJsonLd(document) ?: parseOpenGraph(document) ?: return null
+        // The JSON-LD does not always carry the address, the link preview title does
+        return if (data.city == null) data.copy(city = openGraphCity(document)) else data
+    }
 
     private fun parseJsonLd(document: Document): ScrapedData? =
         document
@@ -27,6 +31,7 @@ object AirbnbListingParser {
         val image = listing.path("image").let { if (it.isArray) it.path(0) else it }
         val pictureUrl = image.asText().ifBlank { return null }
         val rating = listing.path("aggregateRating")
+        val coordinates = ListingMetadata.coordinates(listing)
 
         return ScrapedData(
             name = name,
@@ -34,14 +39,36 @@ object AirbnbListingParser {
             pictureUrl = if ('?' in pictureUrl) pictureUrl else "$pictureUrl?im_w=1200",
             starRating = rating.path("ratingValue").asDouble(0.0),
             reviewCount = rating.path("ratingCount").asInt(rating.path("reviewCount").asInt(0)),
+            latitude = coordinates?.latitude,
+            longitude = coordinates?.longitude,
+            city = ListingMetadata.city(listing),
+            countryCode = ListingMetadata.countryCode(listing),
+            locationApproximate = coordinates != null,
         )
     }
+
+    /**
+     * The link preview title reads "<type> · <locality> · ★<rating> · <rooms>"; new listings have no rating
+     * and some have no locality, so the second segment only counts if it is not the rating.
+     */
+    private fun openGraphCity(document: Document): String? {
+        val title = document.select("meta[property=og:title]").attr("content")
+        if (!openGraphIsListing(document)) return null
+        return title
+            .split('·')
+            .getOrNull(1)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.startsWith('★') }
+    }
+
+    private fun openGraphIsListing(document: Document) =
+        document.select("meta[property=og:type]").attr("content").endsWith(":listing")
 
     private fun parseOpenGraph(document: Document): ScrapedData? {
         fun meta(property: String) = document.select("meta[property=og:$property]").attr("content")
 
         // Other pages (home page, search) have OpenGraph tags as well
-        if (!meta("type").endsWith(":listing")) return null
+        if (!openGraphIsListing(document)) return null
 
         return ScrapedData(
             name = meta("description").ifBlank { return null },

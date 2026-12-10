@@ -13,6 +13,9 @@ export type LocationChange =
   | { kind: "set"; dto: SetLocationDto }
   | { kind: "clear" };
 
+/** Wide enough to show the map without asking for it; matches Tailwind's `lg`. */
+export const DESKTOP_QUERY = "(min-width: 1024px)";
+
 export function toDraft(
   location: OptionLocationDto | undefined | null
 ): LocationDraft | null {

@@ -8,7 +8,7 @@
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import TravelChip from '$lib/map/TravelChip.svelte';
-	import { routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
+	import { DESKTOP_QUERY, routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
 	import { compareByDistance } from '$lib/map/travel';
 	import type { TravelOriginDto, VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto } from '../../../generated/models';
 
@@ -53,6 +53,7 @@
 	$: originName = origin?.name ?? 'the start';
 
 	onMount(() => {
+		mapOpen = window.matchMedia(DESKTOP_QUERY).matches;
 		loadVoteData();
 		shareLink = `${window.location.origin}/vote/${voteId}`;
 		travelOrigin().then((o) => (origin = o)).catch(() => {});
@@ -425,7 +426,7 @@
 									</div>
 								{:else}
 									<!-- Display Option -->
-									<div id="option-{option.id}" class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {selectedOptionId === option.id ? 'ring-2 ring-blue-400' : ''} {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
+									<div id="option-{option.id}" class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {selectedOptionId === option.id ? 'ring-4 ring-green-500' : ''} {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
 										<div class="flex items-start justify-between">
 											<div class="flex-1">
 												<div class="flex flex-wrap items-center gap-2">

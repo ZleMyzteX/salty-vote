@@ -13,12 +13,17 @@
 
 	// Collapsed by default so the options come first; bind it to open the map from outside
 	export let open = false;
+	// Text shown inside an option's dot, by option id
+	export let badges: Record<number, string> = {};
+	export let height = '50vh';
+	export let popups = true;
+	export let closeLabel = 'Hide';
 
 	$: originName = origin?.name ?? 'the start';
 	$: markers = options
 		.filter((o) => o.location)
-		.map((o) =>
-			optionMarker(
+		.map((o) => ({
+			...optionMarker(
 				{
 					id: o.id,
 					label: o.label,
@@ -27,8 +32,9 @@
 					link: o.externalData?.sourceUrl || o.data?.airbnbLink
 				},
 				originName
-			)
-		);
+			),
+			badge: badges[o.id]
+		}));
 	$: unlocated = options.filter((o) => !o.location);
 </script>
 
@@ -41,19 +47,24 @@
 	>
 		<h2 class="text-lg font-bold text-white sm:text-xl">🗺️ Map</h2>
 		<span class="text-sm text-gray-400">
-			{markers.length}/{options.length} located · {open ? 'Hide' : 'Show'}
+			{markers.length}/{options.length} located · {open ? closeLabel : 'Show'}
 		</span>
 	</button>
 
 	{#if open}
 		<div class="mt-4">
-			<ListingMap
-				{markers}
-				{origin}
-				{selectedId}
-				{onSelect}
-				ariaLabel="Map of this vote's listings and the distance from {originName}"
-			/>
+			{#key popups}
+				<ListingMap
+					{markers}
+					{origin}
+					{selectedId}
+					{height}
+					{popups}
+					{onSelect}
+					ariaLabel="Map of this vote's listings and the distance from {originName}"
+				/>
+			{/key}
+			<slot name="selected" />
 			<MapLegend {originName} />
 
 			{#if unlocated.length > 0}

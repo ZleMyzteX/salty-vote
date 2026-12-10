@@ -15,6 +15,8 @@ export interface MapMarker {
   longitude: number;
   label: string;
   colour: string;
+  /** Short text inside the dot, e.g. the rank */
+  badge?: string;
   popup: {
     lines: string[];
     pictureUrl?: string;

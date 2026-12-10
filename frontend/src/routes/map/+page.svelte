@@ -89,7 +89,7 @@
 				{#each shown as option (option.optionId)}
 					<li
 						id="map-option-{option.optionId}"
-						class="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 bg-gray-800/60 px-4 py-3 text-sm text-gray-200 {selectedId === option.optionId ? 'border-blue-400' : 'border-gray-700'}"
+						class="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 bg-gray-800/60 px-4 py-3 text-sm text-gray-200 {selectedId === option.optionId ? 'border-green-500' : 'border-gray-700'}"
 					>
 						<div class="min-w-0">
 							<p class="font-semibold text-white">{option.label}</p>

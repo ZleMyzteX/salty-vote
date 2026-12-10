@@ -1,9 +1,10 @@
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import { onDestroy, onMount } from 'svelte';
-	import type { CircleMarker, Map as LeafletMap, LayerGroup, Marker, Polyline } from 'leaflet';
+	import type { DivIcon, Map as LeafletMap, LayerGroup, Marker, Polyline } from 'leaflet';
 	import type { TravelOriginDto } from '../../generated/models';
 	import type { MapMarker } from './markers';
+	import { SELECTED_COLOUR } from './travel';
 
 	export let markers: MapMarker[] = [];
 	export let origin: TravelOriginDto | null = null;
@@ -12,6 +13,8 @@
 	export let onPick: ((latitude: number, longitude: number) => void) | null = null;
 	export let onSelect: ((id: number) => void) | null = null;
 	export let height = '50vh';
+	// false: the page shows the selected option itself, so dots open no popup
+	export let popups = true;
 	export let ariaLabel = 'Map of the listings';
 	// false: fit to the points only once, so the view stays put while a pin is being placed
 	export let refit = true;
@@ -26,6 +29,7 @@
 	let line: Polyline | null = null;
 	let hoveredId: number | null = null;
 	let fittedKey = '';
+	let resizeObserver: ResizeObserver | null = null;
 
 	onMount(async () => {
 		const module = await import('leaflet');
@@ -39,15 +43,21 @@
 		map.on('click', (e) => {
 			onPick?.(e.latlng.lat, e.latlng.wrap().lng);
 		});
+		// Leaflet only notices window resizes, not the layout changing around the map
+		resizeObserver = new ResizeObserver(() => map?.invalidateSize());
+		resizeObserver.observe(container);
 	});
 
 	onDestroy(() => {
+		resizeObserver?.disconnect();
 		map?.remove();
 		map = null;
 	});
 
 	// Layers are kept per marker id and updated in place: removing a layer would close its open popup
-	let layers = new Map<number, CircleMarker>();
+	let layers = new Map<number, Marker>();
+	// What each icon currently shows: replacing an icon under the pointer restarts the hover, so only on change
+	const iconKeys = new Map<number, string>();
 	// The latest data per id, read by the popups when they open
 	const latest = new Map<number, MapMarker>();
 	$: if (map) renderOrigin(origin);
@@ -83,6 +93,7 @@
 				layer.remove();
 				layers.delete(id);
 				latest.delete(id);
+				iconKeys.delete(id);
 			}
 		}
 
@@ -92,24 +103,18 @@
 			const existing = layers.get(id);
 			if (existing) {
 				existing.setLatLng([marker.latitude, marker.longitude]);
-				existing.setStyle({ fillColor: marker.colour });
 				existing.setTooltipContent(marker.label);
 				if (existing.isPopupOpen()) existing.getPopup()?.update();
 				continue;
 			}
-			const layer = L.circleMarker([marker.latitude, marker.longitude], {
-				radius: 8,
-				color: '#111827',
-				weight: 1.5,
-				fillColor: marker.colour,
-				fillOpacity: 0.9
-			})
+			// The icon is set by highlight()
+			const layer = L.marker([marker.latitude, marker.longitude])
 				.bindTooltip(marker.label)
-				.bindPopup(() => popupContent(latest.get(id)!), { maxWidth: 260 })
 				.on('click', () => onSelect?.(id))
 				.on('mouseover', () => (hoveredId = id))
 				.on('mouseout', () => (hoveredId = null))
 				.addTo(markerLayer);
+			if (popups) layer.bindPopup(() => popupContent(latest.get(id)!), { maxWidth: 260 });
 			layers.set(id, layer);
 		}
 
@@ -120,15 +125,37 @@
 		markers: MapMarker[],
 		selectedId: number | null,
 		hoveredId: number | null,
-		layers: Map<number, CircleMarker>
+		layers: Map<number, Marker>
 	) {
-		for (const [id, layer] of layers) {
-			const selected = id === selectedId;
-			layer.setRadius(selected ? 11 : 8);
-			layer.setStyle({ color: selected ? '#ffffff' : '#111827', weight: selected ? 3 : 1.5 });
-			if (selected) layer.bringToFront();
+		for (const marker of markers) {
+			const layer = layers.get(marker.id);
+			if (!layer) continue;
+			const selected = marker.id === selectedId;
+			const key = `${selected}|${marker.colour}|${marker.badge ?? ''}`;
+			if (iconKeys.get(marker.id) === key) continue;
+			iconKeys.set(marker.id, key);
+			layer.setIcon(dotIcon(marker, selected));
+			layer.setZIndexOffset(selected ? 1000 : 0);
 		}
 		drawLine(markers.find((m) => m.id === (hoveredId ?? selectedId)), origin);
+	}
+
+	function dotIcon(marker: MapMarker, selected: boolean): DivIcon {
+		const size = (marker.badge ? 22 : 16) + (selected ? 8 : 0);
+		const dot = document.createElement('div');
+		dot.textContent = marker.badge ?? '';
+		dot.style.cssText = `box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${selected ? 13 : 11}px;color:#111827`;
+		dot.style.background = selected ? SELECTED_COLOUR : marker.colour;
+		dot.style.border = selected ? '3px solid #ffffff' : '1.5px solid #111827';
+		if (selected) dot.style.boxShadow = '0 0 0 2px #111827';
+		return L!.divIcon({
+			className: '',
+			html: dot,
+			iconSize: [size, size],
+			iconAnchor: [size / 2, size / 2],
+			popupAnchor: [0, -size / 2],
+			tooltipAnchor: [size / 2, 0]
+		});
 	}
 
 	function drawLine(target: MapMarker | undefined, origin: TravelOriginDto | null) {

@@ -57,11 +57,14 @@ export function driveBand(location: OptionLocationDto): DriveBand {
 }
 
 export const DRIVE_BAND_COLOURS: Record<DriveBand, string> = {
-  short: "#22c55e",
+  short: "#3b82f6",
   medium: "#eab308",
   long: "#f97316",
   far: "#ef4444",
 };
+
+/** The option being looked at; deliberately not one of the band colours. */
+export const SELECTED_COLOUR = "#22c55e";
 
 export const DRIVE_BAND_LABELS: Record<DriveBand, string> = {
   short: "< 4 h",

@@ -8,6 +8,7 @@ import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
 import er.codes.saltyvote.jooq.tables.pojos.Votes
+import er.codes.saltyvote.jooq.tables.references.VOTE_OPTION_EXTERNAL_DATA
 import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
@@ -19,6 +20,7 @@ import er.codes.saltyvote.vote.model.CreateAirbnbVoteDto
 import er.codes.saltyvote.vote.model.UpdateVoteOptionDto
 import er.codes.saltyvote.vote.model.VacationDatesDto
 import er.codes.saltyvote.vote.model.getAirbnbLink
+import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.http.HttpStatus
@@ -40,6 +42,7 @@ class VoteManagementService(
     private val objectMapper: ObjectMapper,
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val locationService: LocationService,
+    private val dsl: DSLContext,
 ) {
     @Transactional
     fun createAirbnbVote(req: CreateAirbnbVoteDto): Long {
@@ -272,7 +275,16 @@ class VoteManagementService(
 
         voteOptionsDao.update(option)
 
-        if (newLink != null) {
+        if (newLink != null && isSameListing(existingData.airbnbLink, newLink)) {
+            // Only dates or tracking parameters changed: the scraped data still describes this listing
+            dsl
+                .update(VOTE_OPTION_EXTERNAL_DATA)
+                .set(VOTE_OPTION_EXTERNAL_DATA.SOURCE_URL, newLink)
+                .where(VOTE_OPTION_EXTERNAL_DATA.VOTE_OPTION_ID.eq(optionId))
+                .execute()
+            // A queued retry holds the old link. If one is still needed, the scheduler queues it with the new link
+            scrapeRetryService.removeSuccessfulScrape(optionId)
+        } else if (newLink != null) {
             // Link changed: drop the stale scraped data and scrape the new listing
             voteOptionExternalDataDao.delete(voteOptionExternalDataDao.fetchByVoteOptionId(optionId))
             locationService.clearScraped(optionId)
@@ -370,6 +382,11 @@ class VoteManagementService(
             )
         }
     }
+
+    private fun isSameListing(
+        oldLink: String,
+        newLink: String,
+    ): Boolean = AirbnbUrl.toListingUrl(oldLink)?.let { it == AirbnbUrl.toListingUrl(newLink) } ?: false
 
     private fun validateVacationDates(
         start: LocalDate?,

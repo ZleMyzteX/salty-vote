@@ -6,6 +6,7 @@ import er.codes.saltyvote.scrape.service.ScrapeService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 @Component
@@ -16,11 +17,21 @@ class ScrapeRetryScheduler(
     private val log = KotlinLogging.logger { }
 
     /**
-     * Retry failed scrapes every 5 minutes
+     * Retry the failed scrapes that are due. Most runs do nothing, see [ScrapeRetryService.backoff].
      */
     @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.MINUTES)
     fun retryFailedScrapes() {
-        val failedEvents = retryService.getFailedScrapesForRetry()
+        retry(ignoreBackoff = false)
+    }
+
+    /**
+     * @param ignoreBackoff retry every queued scrape at once, due or not
+     */
+    fun retry(
+        ignoreBackoff: Boolean,
+        now: Instant = Instant.now(),
+    ) {
+        val failedEvents = retryService.getFailedScrapesForRetry(now, ignoreBackoff)
 
         if (failedEvents.isEmpty()) {
             log.debug { "No failed scrapes to retry" }
@@ -61,11 +72,11 @@ class ScrapeRetryScheduler(
                         } else {
                             FailureType.FULL_SCRAPE_FAILED
                         }
-                    retryService.addFailedScrape(event, result.error, newFailureType)
+                    retryService.addFailedScrape(event, result.error, newFailureType, now)
                     log.warn { "Retry failed for vote option ${event.voteOptionId}: ${result.error}" }
                 }
             } catch (e: Exception) {
-                retryService.addFailedScrape(event, e.message, failedEvent.failureType)
+                retryService.addFailedScrape(event, e.message, failedEvent.failureType, now)
                 log.error(e) { "Exception during retry for vote option ${event.voteOptionId}" }
             }
         }

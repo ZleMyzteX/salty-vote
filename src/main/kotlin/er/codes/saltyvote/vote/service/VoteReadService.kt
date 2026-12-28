@@ -3,6 +3,7 @@ package er.codes.saltyvote.vote.service
 import com.fasterxml.jackson.databind.ObjectMapper
 import er.codes.saltyvote.auth.model.UserEntity
 import er.codes.saltyvote.auth.repository.UserDao
+import er.codes.saltyvote.availability.AvailabilityReadService
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.jooq.tables.daos.VotesDao
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
@@ -30,6 +31,7 @@ class VoteReadService(
     private val voteExternalDataService: VoteExternalDataService,
     private val userDao: UserDao,
     private val locationService: LocationService,
+    private val availabilityReadService: AvailabilityReadService,
 ) {
     fun getAirbnbVoteById(voteId: Long): VoteWithAirbnbOptionsDto {
         val vote =
@@ -86,6 +88,7 @@ class VoteReadService(
         // Fetch all external data in one go
         val externalDataMap = voteExternalDataService.getExternalDataForOptions(optionIds)
         val locations = locationService.getLocationsForOptions(optionIds)
+        val availability = availabilityReadService.forOptions(vote, options)
 
         // Shuffle options for random ordering when voting (not for creators/collaborators who are managing)
         val displayOptions = if (!access.isManager) options.shuffled() else options
@@ -102,6 +105,8 @@ class VoteReadService(
             isCollaborator = access.isCollaborator,
             communityVote = vote.community == true,
             canAddOptions = access.canAddOptions,
+            vacationStart = vote.vacationStart,
+            vacationEnd = vote.vacationEnd,
             options =
                 displayOptions.map { option ->
                     val airbnbData =
@@ -114,6 +119,7 @@ class VoteReadService(
                         data = airbnbData,
                         externalData = externalDataMap[option.id],
                         location = locations[option.id],
+                        availability = availability[option.id],
                         isMine = access.isMine(option),
                         canEdit = access.canEdit(option),
                         createdByUsername = usernames[option.createdBy],

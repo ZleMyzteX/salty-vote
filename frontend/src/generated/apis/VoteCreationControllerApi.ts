@@ -18,6 +18,7 @@ import type {
   AirbnbVoteOptionDto,
   CreateAirbnbVoteDto,
   UpdateVoteOptionDto,
+  VacationDatesDto,
   VoteListDto,
   VoteListWithRelationshipDto,
   VoteWithAirbnbOptionsDto,
@@ -29,6 +30,8 @@ import {
     CreateAirbnbVoteDtoToJSON,
     UpdateVoteOptionDtoFromJSON,
     UpdateVoteOptionDtoToJSON,
+    VacationDatesDtoFromJSON,
+    VacationDatesDtoToJSON,
     VoteListDtoFromJSON,
     VoteListDtoToJSON,
     VoteListWithRelationshipDtoFromJSON,
@@ -72,6 +75,11 @@ export interface RescrapeVoteOptionRequest {
 export interface UpdateAirbnbVoteRequest {
     voteId: number;
     createAirbnbVoteDto: CreateAirbnbVoteDto;
+}
+
+export interface UpdateVacationDatesRequest {
+    voteId: number;
+    vacationDatesDto: VacationDatesDto;
 }
 
 export interface UpdateVoteOptionRequest {
@@ -488,6 +496,50 @@ export class VoteCreationControllerApi extends runtime.BaseAPI {
      */
     async updateAirbnbVote(requestParameters: UpdateAirbnbVoteRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
         await this.updateAirbnbVoteRaw(requestParameters, initOverrides);
+    }
+
+    /**
+     */
+    async updateVacationDatesRaw(requestParameters: UpdateVacationDatesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
+        if (requestParameters['voteId'] == null) {
+            throw new runtime.RequiredError(
+                'voteId',
+                'Required parameter "voteId" was null or undefined when calling updateVacationDates().'
+            );
+        }
+
+        if (requestParameters['vacationDatesDto'] == null) {
+            throw new runtime.RequiredError(
+                'vacationDatesDto',
+                'Required parameter "vacationDatesDto" was null or undefined when calling updateVacationDates().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/api/v1/votes/airbnb/{voteId}/vacation-dates`;
+        urlPath = urlPath.replace(`{${"voteId"}}`, encodeURIComponent(String(requestParameters['voteId'])));
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: VacationDatesDtoToJSON(requestParameters['vacationDatesDto']),
+        }, initOverrides);
+
+        return new runtime.VoidApiResponse(response);
+    }
+
+    /**
+     */
+    async updateVacationDates(requestParameters: UpdateVacationDatesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<void> {
+        await this.updateVacationDatesRaw(requestParameters, initOverrides);
     }
 
     /**

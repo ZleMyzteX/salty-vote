@@ -20,6 +20,13 @@ import {
     AirbnbVoteOptionDataToJSON,
     AirbnbVoteOptionDataToJSONTyped,
 } from './AirbnbVoteOptionData';
+import type { OptionAvailabilityDto } from './OptionAvailabilityDto';
+import {
+    OptionAvailabilityDtoFromJSON,
+    OptionAvailabilityDtoFromJSONTyped,
+    OptionAvailabilityDtoToJSON,
+    OptionAvailabilityDtoToJSONTyped,
+} from './OptionAvailabilityDto';
 import type { AirbnbExternalDataDto } from './AirbnbExternalDataDto';
 import {
     AirbnbExternalDataDtoFromJSON,
@@ -89,6 +96,12 @@ export interface AirbnbVoteOptionEnrichedDto {
      * @memberof AirbnbVoteOptionEnrichedDto
      */
     location?: OptionLocationDto;
+    /**
+     * 
+     * @type {OptionAvailabilityDto}
+     * @memberof AirbnbVoteOptionEnrichedDto
+     */
+    availability?: OptionAvailabilityDto;
 }
 
 /**
@@ -120,6 +133,7 @@ export function AirbnbVoteOptionEnrichedDtoFromJSONTyped(json: any, ignoreDiscri
         'canEdit': json['canEdit'],
         'createdByUsername': json['createdByUsername'] == null ? undefined : json['createdByUsername'],
         'location': json['location'] == null ? undefined : OptionLocationDtoFromJSON(json['location']),
+        'availability': json['availability'] == null ? undefined : OptionAvailabilityDtoFromJSON(json['availability']),
     };
 }
 
@@ -142,6 +156,7 @@ export function AirbnbVoteOptionEnrichedDtoToJSONTyped(value?: AirbnbVoteOptionE
         'canEdit': value['canEdit'],
         'createdByUsername': value['createdByUsername'],
         'location': OptionLocationDtoToJSON(value['location']),
+        'availability': OptionAvailabilityDtoToJSON(value['availability']),
     };
 }
 

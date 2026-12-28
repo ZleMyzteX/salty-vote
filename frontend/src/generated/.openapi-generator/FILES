@@ -17,12 +17,14 @@ models/CreateAirbnbVoteDto.ts
 models/GeocodeResultDto.ts
 models/IndividualVoterDto.ts
 models/MapOptionDto.ts
+models/OptionAvailabilityDto.ts
 models/OptionLocationDto.ts
 models/SetLocationDto.ts
 models/TravelOriginDto.ts
 models/UpdateVoteOptionDto.ts
 models/UserDetailDto.ts
 models/UserDto.ts
+models/VacationDatesDto.ts
 models/VoteDetailedResultsDto.ts
 models/VoteListDto.ts
 models/VoteListWithRelationshipDto.ts

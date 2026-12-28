@@ -17,6 +17,7 @@ import er.codes.saltyvote.vote.model.AirbnbVoteOptionData
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionDto
 import er.codes.saltyvote.vote.model.CreateAirbnbVoteDto
 import er.codes.saltyvote.vote.model.UpdateVoteOptionDto
+import er.codes.saltyvote.vote.model.VacationDatesDto
 import er.codes.saltyvote.vote.model.getAirbnbLink
 import org.jooq.JSONB
 import org.springframework.context.ApplicationEventPublisher
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.net.URI
+import java.time.LocalDate
 
 @Service
 class VoteManagementService(
@@ -46,6 +48,7 @@ class VoteManagementService(
             validateOption(it.label, it.airbnbLink)
             validateListingLink(it.airbnbLink)
         }
+        validateVacationDates(req.vacationStart, req.vacationEnd)
 
         val newVote =
             Votes(
@@ -57,6 +60,8 @@ class VoteManagementService(
                 allowAnonymous = req.allowAnonymousVote,
                 done = req.done,
                 community = req.communityVote,
+                vacationStart = req.vacationStart,
+                vacationEnd = req.vacationEnd,
             )
 
         voteDao.insert(newVote)
@@ -103,6 +108,10 @@ class VoteManagementService(
         return voteId
     }
 
+    /**
+     * Updates everything but the options, the community flag and the vacation dates.
+     * The dates have their own endpoint, so that a caller that does not know them cannot erase them.
+     */
     @Transactional
     fun updateVote(
         voteId: Long,
@@ -124,6 +133,27 @@ class VoteManagementService(
         vote.allowAnonymous = req.allowAnonymousVote
         vote.done = req.done
 
+        voteDao.update(vote)
+    }
+
+    /**
+     * Sets or clears the dates of the trip. They are information only and do not affect the state of the vote.
+     */
+    @Transactional
+    fun updateVacationDates(
+        voteId: Long,
+        req: VacationDatesDto,
+    ) {
+        val currentUser = getCurrentUserOrThrow()
+        val vote = getVoteOrThrow(voteId)
+
+        if (vote.creatorId != currentUser.id) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Only the creator can change the vacation dates")
+        }
+        validateVacationDates(req.vacationStart, req.vacationEnd)
+
+        vote.vacationStart = req.vacationStart
+        vote.vacationEnd = req.vacationEnd
         voteDao.update(vote)
     }
 
@@ -338,6 +368,18 @@ class VoteManagementService(
                 HttpStatus.BAD_REQUEST,
                 "This Airbnb link does not point to a listing (expected something like airbnb.com/rooms/123)",
             )
+        }
+    }
+
+    private fun validateVacationDates(
+        start: LocalDate?,
+        end: LocalDate?,
+    ) {
+        if ((start == null) != (end == null)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Vacation dates need both a start and an end")
+        }
+        if (start != null && end != null && end <= start) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "The vacation has to end after it starts")
         }
     }
 

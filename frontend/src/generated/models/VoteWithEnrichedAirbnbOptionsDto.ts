@@ -95,6 +95,18 @@ export interface VoteWithEnrichedAirbnbOptionsDto {
     canAddOptions: boolean;
     /**
      * 
+     * @type {Date}
+     * @memberof VoteWithEnrichedAirbnbOptionsDto
+     */
+    vacationStart?: Date;
+    /**
+     * 
+     * @type {Date}
+     * @memberof VoteWithEnrichedAirbnbOptionsDto
+     */
+    vacationEnd?: Date;
+    /**
+     * 
      * @type {Array<AirbnbVoteOptionEnrichedDto>}
      * @memberof VoteWithEnrichedAirbnbOptionsDto
      */
@@ -151,6 +163,8 @@ export function VoteWithEnrichedAirbnbOptionsDtoFromJSONTyped(json: any, ignoreD
         'isCollaborator': json['isCollaborator'],
         'communityVote': json['communityVote'],
         'canAddOptions': json['canAddOptions'],
+        'vacationStart': json['vacationStart'] == null ? undefined : (new Date(json['vacationStart'])),
+        'vacationEnd': json['vacationEnd'] == null ? undefined : (new Date(json['vacationEnd'])),
         'options': ((json['options'] as Array<any>).map(AirbnbVoteOptionEnrichedDtoFromJSON)),
     };
 }
@@ -177,6 +191,8 @@ export function VoteWithEnrichedAirbnbOptionsDtoToJSONTyped(value?: VoteWithEnri
         'isCollaborator': value['isCollaborator'],
         'communityVote': value['communityVote'],
         'canAddOptions': value['canAddOptions'],
+        'vacationStart': value['vacationStart'] == null ? value['vacationStart'] : value['vacationStart'].toISOString().substring(0,10),
+        'vacationEnd': value['vacationEnd'] == null ? value['vacationEnd'] : value['vacationEnd'].toISOString().substring(0,10),
         'options': ((value['options'] as Array<any>).map(AirbnbVoteOptionEnrichedDtoToJSON)),
     };
 }

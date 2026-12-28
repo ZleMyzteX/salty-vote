@@ -6,6 +6,7 @@ package er.codes.saltyvote.jooq.indexes
 
 
 import er.codes.saltyvote.jooq.tables.VoteCollaborators
+import er.codes.saltyvote.jooq.tables.VoteOptionAvailability
 
 import org.jooq.Index
 import org.jooq.impl.DSL
@@ -19,3 +20,4 @@ import org.jooq.impl.Internal
 
 val IDX_VOTE_COLLABORATORS_USER_ID: Index = Internal.createIndex(DSL.name("idx_vote_collaborators_user_id"), VoteCollaborators.VOTE_COLLABORATORS, arrayOf(VoteCollaborators.VOTE_COLLABORATORS.USER_ID), false)
 val IDX_VOTE_COLLABORATORS_VOTE_ID: Index = Internal.createIndex(DSL.name("idx_vote_collaborators_vote_id"), VoteCollaborators.VOTE_COLLABORATORS, arrayOf(VoteCollaborators.VOTE_COLLABORATORS.VOTE_ID), false)
+val VOTE_OPTION_AVAILABILITY_NEXT_CHECK_IDX: Index = Internal.createIndex(DSL.name("vote_option_availability_next_check_idx"), VoteOptionAvailability.VOTE_OPTION_AVAILABILITY, arrayOf(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.NEXT_CHECK_AT), false)

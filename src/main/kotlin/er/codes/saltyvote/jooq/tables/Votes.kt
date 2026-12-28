@@ -17,12 +17,14 @@ import er.codes.saltyvote.jooq.tables.VoteOptions.VoteOptionsPath
 import er.codes.saltyvote.jooq.tables.VoteSubmissions.VoteSubmissionsPath
 import er.codes.saltyvote.jooq.tables.records.VotesRecord
 
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
 import kotlin.collections.Collection
 import kotlin.collections.List
 
+import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
@@ -139,6 +141,16 @@ open class Votes(
      */
     val COMMUNITY: TableField<VotesRecord, Boolean?> = createField(DSL.name("community"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "")
 
+    /**
+     * The column <code>public.votes.vacation_start</code>.
+     */
+    val VACATION_START: TableField<VotesRecord, LocalDate?> = createField(DSL.name("vacation_start"), SQLDataType.LOCALDATE, this, "")
+
+    /**
+     * The column <code>public.votes.vacation_end</code>.
+     */
+    val VACATION_END: TableField<VotesRecord, LocalDate?> = createField(DSL.name("vacation_end"), SQLDataType.LOCALDATE, this, "")
+
     private constructor(alias: Name, aliased: Table<VotesRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<VotesRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<VotesRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -242,6 +254,9 @@ open class Votes(
      */
     val voteSubmissionsUserIdFkey: UsersPath
         get(): UsersPath = voteSubmissions().users()
+    override fun getChecks(): List<Check<VotesRecord>> = listOf(
+        Internal.createCheck(this, DSL.name("votes_vacation_dates"), "((((vacation_start IS NULL) AND (vacation_end IS NULL)) OR ((vacation_start IS NOT NULL) AND (vacation_end IS NOT NULL) AND (vacation_end > vacation_start))))", true)
+    )
     override fun `as`(alias: String): Votes = Votes(DSL.name(alias), this)
     override fun `as`(alias: Name): Votes = Votes(alias, this)
     override fun `as`(alias: Table<*>): Votes = Votes(alias.qualifiedName, this)

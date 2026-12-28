@@ -4,6 +4,7 @@
 	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteSubmissionApi, handleApiError, optionPictureUrl } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
@@ -255,6 +256,8 @@
 			cancelEditEntry();
 		} catch (err) {
 			editEntryError = await handleApiError(err);
+			// The link may be saved although the location was not; the old one would keep its old dot
+			await refreshOptions().catch(() => {});
 		} finally {
 			updatingEntry = false;
 		}
@@ -751,6 +754,7 @@
 										{:else}
 										<div class="flex items-start gap-2 flex-wrap mb-1">
 											<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
+											<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
 											{#if option.isMine}
 												<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white shadow-md">
 													Your entry
@@ -881,6 +885,7 @@
 									<div class="flex-1 min-w-0">
 										<div class="flex items-start gap-2 flex-wrap">
 											<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
+											<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
 											{#if option.isMine}
 												<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
 											{/if}

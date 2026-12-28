@@ -4,6 +4,7 @@
 	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteCollaboratorApi, getUserApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
@@ -253,6 +254,8 @@
 			cancelEditOption();
 		} catch (err) {
 			editOptionError = await handleApiError(err);
+			// The link may be saved although the location was not; the old one would keep its old dot
+			await refreshOptions().catch(() => {});
 		} finally {
 			updatingOption = false;
 		}
@@ -307,6 +310,8 @@
 			const voteApi = getVoteApi();
 			await voteApi.markVoteAsDone({ voteId, done: !vote.done });
 			vote.done = !vote.done;
+			// The server decides about the availability dots, and a done vote has none
+			await refreshOptions();
 		} catch (err) {
 			alert(await handleApiError(err));
 		}
@@ -518,9 +523,10 @@
 									<!-- Display Option -->
 									<div id="option-{option.id}" class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {selectedOptionId === option.id ? 'ring-4 ring-green-500' : ''} {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
 										<div class="flex items-start justify-between">
-											<div class="flex-1">
+											<div class="min-w-0 flex-1">
 												<div class="flex flex-wrap items-center gap-2">
-													<h3 class="text-lg font-semibold text-white">{option.label}</h3>
+													<h3 class="min-w-0 break-words text-lg font-semibold text-white">{option.label}</h3>
+													<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
 													{#if option.isMine}
 														<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
 													{/if}

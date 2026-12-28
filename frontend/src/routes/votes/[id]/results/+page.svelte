@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { getVoteSubmissionApi, getEnrichedVoteApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
 	import type { VoteDetailedResultsDto, VoteWithEnrichedAirbnbOptionsDto } from '../../../../generated/models';
 
 	// Get vote ID from URL
@@ -162,6 +163,7 @@
 											<div class="flex-1 min-w-0">
 												<div class="flex items-center gap-2 flex-wrap">
 													<h3 class="text-base sm:text-lg font-bold text-white break-words">{result.label}</h3>
+													<ListingStatusDot availability={option?.availability} link={option?.data?.airbnbLink} />
 													{#if results.voteType === 'RANKING'}
 														<!-- Rank #1 Badge -->
 														{#if numberOneVoters.length > 0}

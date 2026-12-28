@@ -22,6 +22,12 @@
 	let loading = true;
 	let error = '';
 
+	// Edit description state
+	let editingDescription = false;
+	let descriptionDraft = '';
+	let updatingDescription = false;
+	let descriptionError = '';
+
 	// Collaborator management
 	let showAddCollaborator = false;
 	let selectedUserId = '';
@@ -252,6 +258,48 @@
 		}
 	}
 
+	function startEditDescription() {
+		descriptionDraft = vote?.description ?? '';
+		descriptionError = '';
+		editingDescription = true;
+	}
+
+	function cancelEditDescription() {
+		editingDescription = false;
+		descriptionError = '';
+	}
+
+	async function handleUpdateDescription() {
+		if (!vote) return;
+
+		updatingDescription = true;
+		descriptionError = '';
+
+		try {
+			const description = descriptionDraft.trim() || undefined;
+			await getVoteApi().updateAirbnbVote({
+				voteId,
+				createAirbnbVoteDto: {
+					title: vote.title,
+					description,
+					voteType: vote.voteType,
+					allowMultiVote: vote.allowMultiVote,
+					allowAnonymousVote: vote.allowAnonymousVote,
+					communityVote: vote.communityVote,
+					done: vote.done,
+					// Ignored on update, options have their own endpoints
+					options: []
+				}
+			});
+			vote.description = description;
+			cancelEditDescription();
+		} catch (err) {
+			descriptionError = await handleApiError(err);
+		} finally {
+			updatingDescription = false;
+		}
+	}
+
 	async function handleToggleDone() {
 		if (!vote) return;
 
@@ -336,8 +384,50 @@
 							</span>
 						{/if}
 					</div>
-					{#if vote.description}
-						<p class="mt-2 text-gray-300">{vote.description}</p>
+					{#if editingDescription}
+						<div class="mt-3 mr-4 rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
+							{#if descriptionError}
+								<div class="mb-3 rounded-lg border border-red-800 bg-red-900/20 p-2 text-sm text-red-400">
+									{descriptionError}
+								</div>
+							{/if}
+							<label for="description" class="mb-2 block text-sm font-semibold text-gray-300">
+								Description (optional)
+							</label>
+							<textarea
+								id="description"
+								bind:value={descriptionDraft}
+								placeholder="Add more details about this vote..."
+								disabled={updatingDescription}
+								rows="3"
+								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+							></textarea>
+							<div class="mt-3 flex gap-2">
+								<button
+									on:click={handleUpdateDescription}
+									disabled={updatingDescription}
+									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
+								>
+									{updatingDescription ? 'Saving...' : 'Save'}
+								</button>
+								<button
+									on:click={cancelEditDescription}
+									disabled={updatingDescription}
+									class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
+								>
+									Cancel
+								</button>
+							</div>
+						</div>
+					{:else}
+						{#if vote.description}
+							<p class="mt-2 text-gray-300">{vote.description}</p>
+						{/if}
+						{#if vote.isCreator}
+							<button on:click={startEditDescription} class="mt-1 text-sm text-blue-400 hover:text-blue-300">
+								{vote.description ? '✏️ Edit description' : '+ Add description'}
+							</button>
+						{/if}
 					{/if}
 					<div class="mt-3 flex flex-wrap gap-2 text-sm">
 						<span class="rounded-lg bg-gray-700/50 px-3 py-1.5 font-medium text-gray-300">

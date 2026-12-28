@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatDateRange, linkDates } from '$lib/listingDates';
+	import { formatDateRange, linkDates, type StayDates } from '$lib/listingDates';
 	import type { OptionAvailabilityDto, OptionAvailabilityDtoStatusEnum } from '../generated/models';
 
 	// Missing when the server has nothing to show, then there is no dot
@@ -13,7 +13,9 @@
 		text?: string;
 	}
 
-	function displayOf(status: OptionAvailabilityDtoStatusEnum, stay: string): Display | null {
+	function displayOf(status: OptionAvailabilityDtoStatusEnum, dates: StayDates | null): Display | null {
+		// Share links can lead to dates that are not in the link itself
+		const stay = dates ? formatDateRange(dates) : 'the dates of the link';
 		switch (status) {
 			case 'FREE':
 				return { dotClass: 'bg-green-500', description: `Free for ${stay}` };
@@ -30,7 +32,7 @@
 			case 'GONE':
 				return { dotClass: 'bg-red-500', description: 'No longer on Airbnb', text: 'No longer on Airbnb' };
 			case 'UNREACHABLE':
-				return { dotClass: 'bg-yellow-400', description: `No reliable answer from the website for ${stay}` };
+				return { dotClass: 'bg-yellow-400', description: dates ? `Could not be checked for ${stay}` : 'Could not be checked' };
 			default:
 				// A status that a newer server knows and this page does not
 				return null;
@@ -38,8 +40,7 @@
 	}
 
 	$: dates = link ? linkDates(link) : null;
-	// Share links can lead to dates that are not in the link itself
-	$: display = availability ? displayOf(availability.status, dates ? formatDateRange(dates) : 'the dates of the link') : null;
+	$: display = availability ? displayOf(availability.status, dates) : null;
 	// An instant, not a calendar day, so the local time zone is right
 	$: checkedDay = availability?.checkedAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 	$: label = display ? `${display.description} · checked ${checkedDay}` : '';

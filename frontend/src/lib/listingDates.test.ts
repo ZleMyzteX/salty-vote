@@ -1,0 +1,191 @@
+// Run in frontend/ with: node --test src/lib/listingDates.test.ts
+// Needs Node 22.18 or newer, which runs TypeScript directly.
+// @ts-expect-error the project has no @types/node
+import { test } from "node:test";
+// @ts-expect-error the project has no @types/node
+import assert from "node:assert/strict";
+import {
+  compareLinkDates,
+  dateToIso,
+  formatDateRange,
+  isoToDate,
+  linkDates,
+  toStayDates,
+  vacationDatesError,
+  withDates,
+  // @ts-expect-error Node needs the extension, the project's tsconfig does not allow it
+} from "./listingDates.ts";
+
+const ROOM = "https://www.airbnb.com/rooms/123";
+const JULY = { checkIn: "2027-07-03", checkOut: "2027-07-10" };
+const DATED = `${ROOM}?check_in=2027-07-03&check_out=2027-07-10`;
+
+test("reads the dates on every Airbnb domain", () => {
+  for (const host of [
+    "airbnb.com",
+    "www.airbnb.com",
+    "de.airbnb.com",
+    "www.airbnb.de",
+    "www.airbnb.cat",
+    "www.airbnb.co.uk",
+    "www.airbnb.com.au",
+    "WWW.AIRBNB.CH",
+  ]) {
+    const url = `https://${host}/rooms/1?check_in=2027-07-03&check_out=2027-07-10`;
+    assert.deepEqual(linkDates(url), JULY, host);
+  }
+});
+
+test("ignores other hosts and schemes", () => {
+  const query = "/rooms/1?check_in=2027-07-03&check_out=2027-07-10";
+  for (const origin of [
+    "https://airbnb.evil.com",
+    "https://www.airbnb.com.evil.com",
+    "https://notairbnb.com",
+    "https://a.b.airbnb.com",
+    "https://www.airbnb.info",
+    "https://www.airbnb.com@evil.com",
+    "https://www.booking.com",
+    "ftp://www.airbnb.com",
+    "https:www.airbnb.com",
+    "www.airbnb.com",
+  ]) {
+    const url = origin + query;
+    assert.equal(linkDates(url), null, origin);
+    assert.equal(withDates(url, JULY), url, origin);
+    assert.equal(compareLinkDates(url, JULY).kind, "unsupported", origin);
+  }
+});
+
+test("tolerates surrounding whitespace, http and a port", () => {
+  assert.deepEqual(linkDates(`  ${DATED}\n`), JULY);
+  assert.deepEqual(
+    linkDates(
+      "http://airbnb.com:80/rooms/1?check_in=2027-07-03&check_out=2027-07-10"
+    ),
+    JULY
+  );
+});
+
+test("missing, invalid or reversed dates count as no dates", () => {
+  for (const query of [
+    "",
+    "?check_in=2027-07-03",
+    "?check_out=2027-07-10",
+    "?check_in=&check_out=",
+    "?check_in=2027-02-30&check_out=2027-03-05",
+    "?check_in=2027-02-20&check_out=2027-02-29",
+    "?check_in=2027-13-01&check_out=2027-13-05",
+    "?check_in=2027-7-3&check_out=2027-7-10",
+    "?check_in=03.07.2027&check_out=10.07.2027",
+    "?check_in=2027-07-10&check_out=2027-07-03",
+    "?check_in=2027-07-03&check_out=2027-07-03",
+  ]) {
+    assert.equal(linkDates(ROOM + query), null, query);
+  }
+  assert.notEqual(
+    linkDates(`${ROOM}?check_in=2028-02-28&check_out=2028-02-29`),
+    null
+  );
+});
+
+test("adds dates to a link without any", () => {
+  assert.equal(withDates(ROOM, JULY), DATED);
+  assert.equal(withDates(`${ROOM}?`, JULY), DATED);
+  assert.equal(withDates(` ${ROOM} `, JULY), DATED);
+  assert.equal(withDates(`${ROOM}#photos`, JULY), `${DATED}#photos`);
+});
+
+test("replaces dates and keeps everything else as it was", () => {
+  assert.equal(
+    withDates(
+      `${ROOM}?b=%20x+y&check_out=2026-01-09&tag=a%2Cb,c&check_in=2026-01-02&flag&b=2&e=#a?check_in=1&b`,
+      JULY
+    ),
+    `${ROOM}?b=%20x+y&check_out=2027-07-10&tag=a%2Cb,c&check_in=2027-07-03&flag&b=2&e=#a?check_in=1&b`
+  );
+});
+
+test("completes a single date and drops repeated ones", () => {
+  assert.equal(
+    withDates(`${ROOM}?check_out=nonsense&adults=2`, JULY),
+    `${ROOM}?check_out=2027-07-10&adults=2&check_in=2027-07-03`
+  );
+  assert.equal(
+    withDates(
+      `${ROOM}?check_in=2026-01-01&a=1&check%5Fin=2026-01-02&check_out=`,
+      JULY
+    ),
+    `${ROOM}?check_in=2027-07-03&a=1&check_out=2027-07-10`
+  );
+  assert.equal(withDates(DATED, JULY), DATED);
+});
+
+test("compares the link with the vacation dates", () => {
+  const august = { checkIn: "2027-08-01", checkOut: "2027-08-08" };
+  assert.deepEqual(compareLinkDates(DATED, JULY), {
+    kind: "same",
+    link: JULY,
+    vacation: JULY,
+  });
+  assert.deepEqual(compareLinkDates(DATED, august), {
+    kind: "different",
+    link: JULY,
+    vacation: august,
+  });
+  assert.deepEqual(compareLinkDates(ROOM, JULY), {
+    kind: "onlyVacation",
+    vacation: JULY,
+  });
+  assert.deepEqual(compareLinkDates(DATED, null), {
+    kind: "onlyLink",
+    link: JULY,
+  });
+  assert.deepEqual(compareLinkDates(ROOM, null), { kind: "neither" });
+  for (const link of ["", "  ", "https://", "nonsense"]) {
+    assert.equal(compareLinkDates(link, JULY).kind, "unsupported", link);
+    assert.equal(compareLinkDates(link, null).kind, "unsupported", link);
+  }
+});
+
+test("sends and shows the same calendar day in every time zone", () => {
+  // Includes the days on which clocks change in New York and Auckland
+  for (const day of ["2027-01-01", "2027-03-14", "2027-04-04", "2027-12-31"]) {
+    // As in the generated VacationDatesDtoToJSON and VacationDatesDtoFromJSON.
+    // Node cannot import those, because their own imports have no extension
+    const sent = isoToDate(day)!.toISOString().substring(0, 10);
+    assert.equal(sent, day);
+    assert.equal(dateToIso(new Date(sent)), day);
+  }
+});
+
+test("converts missing and invalid days to null", () => {
+  for (const iso of [null, undefined, "", "2027-02-30", "2027-07-03T00:00"]) {
+    assert.equal(isoToDate(iso), null);
+  }
+  assert.equal(dateToIso(undefined), null);
+  assert.equal(dateToIso(new Date(NaN)), null);
+  assert.equal(toStayDates("2027-07-03", null), null);
+});
+
+test("vacation dates are optional but complete and in order", () => {
+  assert.equal(vacationDatesError("", ""), null);
+  assert.equal(vacationDatesError("2027-07-03", "2027-07-10"), null);
+  assert.match(vacationDatesError("2027-07-03", "")!, /both/);
+  assert.match(vacationDatesError(null, "2027-07-10")!, /both/);
+  assert.match(vacationDatesError("2027-02-30", "2027-07-10")!, /not valid/);
+  assert.match(vacationDatesError("2027-07-10", "2027-07-03")!, /after/);
+  assert.match(vacationDatesError("2027-07-03", "2027-07-03")!, /after/);
+});
+
+test("formats ranges without repeating month and year", () => {
+  assert.equal(formatDateRange(JULY), "3–10 Jul 2027");
+  assert.equal(
+    formatDateRange({ checkIn: "2027-07-28", checkOut: "2027-08-04" }),
+    "28 Jul – 4 Aug 2027"
+  );
+  assert.equal(
+    formatDateRange({ checkIn: "2027-12-28", checkOut: "2028-01-04" }),
+    "28 Dec 2027 – 4 Jan 2028"
+  );
+});

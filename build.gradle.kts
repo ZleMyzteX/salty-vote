@@ -151,11 +151,8 @@ tasks.named<Delete>("clean") {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // Tests never call live websites: everything but localhost ends at a proxy that does not exist
-    listOf("http", "https").forEach {
-        systemProperty("$it.proxyHost", "127.0.0.1")
-        systemProperty("$it.proxyPort", "9")
-    }
+    // Tests never call live websites. Proxy settings would not ensure that, jsoup ignores them
+    systemProperty("jdk.net.hosts.file", file("src/test/hosts-localhost-only").path)
 }
 
 jooq {

@@ -90,6 +90,7 @@ class AvailabilityCheckServiceTest : VoteTestSupport() {
         dsl,
         AvailabilityCheckers(checkers, AvailabilityProperties().apply(configure)),
         random,
+        RecentResults(),
     )
 
     private fun link(

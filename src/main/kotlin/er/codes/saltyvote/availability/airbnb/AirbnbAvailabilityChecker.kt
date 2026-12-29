@@ -45,6 +45,8 @@ class AirbnbAvailabilityChecker(
         return "$listingUrl?check_in=${dates.checkIn}&check_out=${dates.checkOut}"
     }
 
+    override fun hasDates(target: String): Boolean = AirbnbUrl.stayDates(target) != null
+
     override fun check(target: String): CheckResult =
         try {
             val roomId = AirbnbUrl.roomId(target)

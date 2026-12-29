@@ -2,6 +2,7 @@ package er.codes.saltyvote.availability
 
 import er.codes.saltyvote.jooq.tables.pojos.VoteOptions
 import er.codes.saltyvote.jooq.tables.pojos.Votes
+import er.codes.saltyvote.jooq.tables.records.VoteOptionAvailabilityRecord
 import er.codes.saltyvote.jooq.tables.references.VOTE_OPTION_AVAILABILITY
 import er.codes.saltyvote.vote.model.getAirbnbLink
 import org.jooq.DSLContext
@@ -49,7 +50,13 @@ class AvailabilityReadService(
                 if (status == AvailabilityStatus.UNREACHABLE && !checker.showUnreachable) return@mapNotNull null
 
                 val checkedAt = row.checkedAt ?: return@mapNotNull null
-                row.voteOptionId!! to OptionAvailabilityDto(status, checkedAt)
+                row.voteOptionId!! to OptionAvailabilityDto(status, checkedAt, priceOf(row))
             }.toMap()
+    }
+
+    private fun priceOf(row: VoteOptionAvailabilityRecord): StayPriceDto? {
+        val total = row.priceTotal ?: return null
+        val nights = row.priceNights ?: return null
+        return StayPriceDto(total, row.priceGuests, nights)
     }
 }

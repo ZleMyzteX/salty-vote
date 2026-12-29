@@ -8,6 +8,7 @@ import er.codes.saltyvote.vote.VoteTestSupport
 import org.jooq.DSLContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.get
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import kotlin.test.Test
@@ -30,6 +31,7 @@ class AvailabilityReadServiceTest : VoteTestSupport() {
         status: AvailabilityStatus?,
         target: String = link,
         site: String = "stub",
+        price: StayPrice? = null,
     ) = option.also {
         availabilityDao.insert(
             VoteOptionAvailability(
@@ -39,6 +41,9 @@ class AvailabilityReadServiceTest : VoteTestSupport() {
                 status = status?.name,
                 checkedAt = checkedAt.takeIf { status != null },
                 nextCheckAt = checkedAt.plusDays(1),
+                priceTotal = price?.total,
+                priceGuests = price?.guests,
+                priceNights = price?.nights,
             ),
         )
     }
@@ -70,6 +75,21 @@ class AvailabilityReadServiceTest : VoteTestSupport() {
         assertEquals(AvailabilityStatus.BOOKED, result[booked.id]?.status)
         assertEquals(AvailabilityStatus.FREE, result[free.id]?.status)
         assertEquals(checkedAt.toInstant(), result[free.id]?.checkedAt?.toInstant())
+    }
+
+    @Test
+    fun `the price is returned with the status`() {
+        val price = StayPrice(BigDecimal("1047.20"), guests = 4, nights = 5)
+        val priced = checked(option(vote, link), AvailabilityStatus.FREE, price = price)
+        val guestsUnknown = checked(option(vote, link), AvailabilityStatus.FREE, price = price.copy(guests = null))
+        val unpriced = checked(option(vote, link), AvailabilityStatus.FREE)
+
+        val result = service.forOptions(vote, listOf(priced, guestsUnknown, unpriced), today)
+
+        assertEquals(StayPriceDto(BigDecimal("1047.20"), 4, 5), result[priced.id]?.price)
+        assertEquals(StayPriceDto(BigDecimal("1047.20"), null, 5), result[guestsUnknown.id]?.price)
+        assertEquals(setOf(priced.id, guestsUnknown.id, unpriced.id), result.keys)
+        assertEquals(null, result[unpriced.id]?.price)
     }
 
     @Test
@@ -142,13 +162,21 @@ class AvailabilityReadServiceTest : VoteTestSupport() {
     fun `the enriched vote carries the availability`() {
         // Without dates, so that the result does not depend on the current date
         val undated = "https://stub.invalid/listing/1"
-        checked(option(vote, undated), AvailabilityStatus.LISTED, target = undated)
+        checked(
+            option(vote, undated),
+            AvailabilityStatus.LISTED,
+            target = undated,
+            price = StayPrice(BigDecimal("1005"), 4, 5),
+        )
 
         mockMvc
             .get("/api/v1/votes/airbnb/enriched/${vote.id}") { header("Remote-User", user().username) }
             .andExpect {
                 status { isOk() }
                 jsonPath("$.options[0].availability.status") { value("LISTED") }
+                jsonPath("$.options[0].availability.price.total") { value(1005.0) }
+                jsonPath("$.options[0].availability.price.guests") { value(4) }
+                jsonPath("$.options[0].availability.price.nights") { value(5) }
                 jsonPath("$.options[0].availability.checkedAt") { exists() }
             }
     }

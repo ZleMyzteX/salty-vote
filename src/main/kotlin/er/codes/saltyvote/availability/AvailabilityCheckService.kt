@@ -9,6 +9,7 @@ import er.codes.saltyvote.vote.model.getAirbnbLink
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -158,6 +159,7 @@ class AvailabilityCheckService(
                     row.target = target.target
                     row.status = null
                     row.detail = null
+                    row.setPrice(null)
                     // checkedAt stays, see the class comment
                     val firstCheck = now + randomBetween(MIN_FIRST_DELAY, MAX_FIRST_DELAY)
                     row.nextCheckAt = maxOf(firstCheck, pauses[row.site]?.until ?: firstCheck).toUtc()
@@ -187,6 +189,9 @@ class AvailabilityCheckService(
             if (isCurrent) return@forEach
             row.status = source.status
             row.detail = source.detail
+            row.priceTotal = source.priceTotal
+            row.priceGuests = source.priceGuests
+            row.priceNights = source.priceNights
             row.checkedAt = source.checkedAt
             row.nextCheckAt = source.nextCheckAt
         }
@@ -219,11 +224,13 @@ class AvailabilityCheckService(
 
         val status: AvailabilityStatus
         val detail: String?
+        val price: StayPrice?
         when (result) {
             is CheckResult.Checked -> {
-                log.info { "Checked ${checked.target}: ${result.status} (${result.detail})" }
+                log.info { "Checked ${checked.target}: ${result.status} (${result.detail}), ${result.price}" }
                 status = result.status
                 detail = result.detail?.let(::storable)
+                price = result.price?.let { storable(it, checked.target) }
                 val next = (now + randomBetween(MIN_INTERVAL, MAX_INTERVAL)).toUtc()
                 // The others stay due, in case their link changes back before the next run
                 sameTarget.filter(stillMeant).forEach { it.nextCheckAt = next }
@@ -235,6 +242,7 @@ class AvailabilityCheckService(
                 pauses[site] = pause
                 status = AvailabilityStatus.UNREACHABLE
                 detail = pause.marker
+                price = null
                 rows
                     .filter { it.nextCheckAt!!.toInstant() < pause.until }
                     .forEach { it.nextCheckAt = pause.until.toUtc() }
@@ -246,6 +254,7 @@ class AvailabilityCheckService(
             // Without the result, the time is still needed to keep the gap after a restart
             row.status = status.name.takeIf { storeResult }
             row.detail = detail.takeIf { storeResult }
+            row.setPrice(price.takeIf { storeResult })
             row.checkedAt = now.toUtc()
         }
         keepPausesStored(rows)
@@ -291,6 +300,22 @@ class AvailabilityCheckService(
     /** Postgres rejects null characters, and a result that cannot be stored would be requested again and again */
     private fun storable(detail: String): String = detail.replace("\u0000", "").take(MAX_DETAIL_LENGTH)
 
+    /** A price the column cannot hold would make the whole run fail, again and again. The status is still worth storing */
+    private fun storable(
+        price: StayPrice,
+        target: String,
+    ): StayPrice? {
+        if (price.total in MIN_PRICE..MAX_PRICE) return price
+        log.warn { "Ignored an impossible price for $target: ${price.total}" }
+        return null
+    }
+
+    private fun VoteOptionAvailabilityRecord.setPrice(price: StayPrice?) {
+        priceTotal = price?.total
+        priceGuests = price?.guests
+        priceNights = price?.nights
+    }
+
     private companion object {
         val MIN_FIRST_DELAY: Duration = Duration.ofMinutes(5)
         val MAX_FIRST_DELAY: Duration = Duration.ofMinutes(60)
@@ -305,6 +330,10 @@ class AvailabilityCheckService(
         /** A day divided by the average gap */
         val DAILY_CAPACITY = Duration.ofDays(1).dividedBy(MIN_GAP.plus(MAX_GAP).dividedBy(2)).toInt()
         val CAPACITY_WARNING_INTERVAL: Duration = Duration.ofDays(1)
+
+        /** What `price_total` can hold; Postgres rounds further decimals */
+        val MIN_PRICE = BigDecimal("0.01")
+        val MAX_PRICE = BigDecimal("99999999.99")
 
         const val MAX_DETAIL_LENGTH = 500
         val PAUSE_MARKER = Regex("""^blocked until (\S+) by (.+?): """)

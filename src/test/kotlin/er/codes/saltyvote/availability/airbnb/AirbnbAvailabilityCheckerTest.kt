@@ -87,6 +87,15 @@ class AirbnbAvailabilityCheckerTest {
     // targetOf
 
     @Test
+    fun `only targets with valid dates have dates`() {
+        val withDates = listOf("$room?$freeStay", "$share?$freeStay&adults=2")
+        val without = listOf(room, share, "$room?check_in=2027-05-18&check_out=2027-05-15")
+
+        withDates.forEach { assertEquals(true, checker.hasDates(checker.targetOf(it, today)!!), it) }
+        without.forEach { assertEquals(false, checker.hasDates(checker.targetOf(it, today)!!), it) }
+    }
+
+    @Test
     fun `links with the same meaning have the same target`() {
         val expected = "$room?check_in=2027-07-03&check_out=2027-07-10"
 

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -40,6 +41,7 @@ class AvailabilityCheckServiceTest : VoteTestSupport() {
 
     private val start = Instant.parse("2027-01-01T12:00:00Z")
     private val checker = RecordingChecker("stub")
+    private val price = StayPrice(BigDecimal("1047.20"), guests = 4, nights = 27)
     private val vote by lazy { vote(user()) }
 
     /** The shortest and the longest possible delays */
@@ -98,6 +100,9 @@ class AvailabilityCheckServiceTest : VoteTestSupport() {
 
     private fun row(option: VoteOptions): VoteOptionAvailability? = availabilityDao.fetchOneByVoteOptionId(option.id!!)
 
+    private fun price(option: VoteOptions): StayPrice? =
+        row(option)!!.let { row -> row.priceTotal?.let { StayPrice(it, row.priceGuests, row.priceNights!!) } }
+
     private fun next(option: VoteOptions): Instant = row(option)!!.nextCheckAt!!.toInstant()
 
     private fun checkedAt(option: VoteOptions): Instant? = row(option)!!.checkedAt?.toInstant()
@@ -147,6 +152,10 @@ class AvailabilityCheckServiceTest : VoteTestSupport() {
 
     private fun block(retryAfter: Duration? = null) {
         checker.answer = { CheckResult.Blocked("HTTP 429", retryAfter) }
+    }
+
+    private fun answerPrice(price: StayPrice?) {
+        checker.answer = { CheckResult.Checked(AvailabilityStatus.FREE, price = price) }
     }
 
     private fun unblock() {
@@ -326,6 +335,136 @@ class AvailabilityCheckServiceTest : VoteTestSupport() {
         restarted.run(start + 8.minutes, 8.minutes)
         assertEquals(listOf(link(1), link(2), link(3)), checker.calls)
     }
+
+    @Test
+    fun `the price is stored for all options with the target, and replaced by the next check`() {
+        val first = dueOption(link(1))
+        val second = dueOption(link(1))
+        val service = service()
+
+        answerPrice(price)
+        service.checkNext(start)
+        assertEquals(listOf(price, price), listOf(first, second).map(::price))
+
+        answerPrice(price.copy(total = BigDecimal("990.00"), guests = null))
+        service.checkNext(start + 18.hours)
+        assertEquals(price.copy(total = BigDecimal("990.00"), guests = null), price(first))
+
+        answerPrice(null)
+        service.checkNext(start + 36.hours)
+        assertEquals("FREE", row(first)!!.status)
+        assertNoPrice(first)
+        assertNoPrice(second)
+    }
+
+    @Test
+    fun `a new option takes over the price with the result`() {
+        dueOption(link(1))
+        answerPrice(price)
+        val service = service()
+        service.checkNext(start)
+
+        val added = option(vote, link(1))
+        service.checkNext(start + 1.minutes)
+
+        assertEquals(price, price(added))
+        assertEquals(1, checker.calls.size)
+    }
+
+    @Test
+    fun `an outdated price is replaced when a newer result without one is taken over`() {
+        val option = dueOption(link(1))
+        answerPrice(price)
+        service().checkNext(start)
+        assertEquals(price, price(option))
+
+        val newer = option(vote, link(1))
+        insertRow(newer, link(1), start + 19.hours, AvailabilityStatus.FREE, checked = start + 1.hours)
+        service().checkNext(start + 2.hours)
+
+        assertEquals(start + 1.hours, checkedAt(option))
+        assertNoPrice(option)
+    }
+
+    @Test
+    fun `a changed target resets the price`() {
+        val option = dueOption(link(1))
+        answerPrice(price)
+        val service = service()
+        service.checkNext(start)
+
+        changeLink(option, link(2))
+        service.checkNext(start + 1.minutes)
+
+        assertNull(row(option)!!.status)
+        assertNoPrice(option)
+    }
+
+    @Test
+    fun `a price is not stored if the link changed during the check`() {
+        val changed = dueOption(link(1))
+        val unchanged = dueOption(link(1))
+        checker.answer = {
+            changeLink(changed, link(3))
+            CheckResult.Checked(AvailabilityStatus.FREE, price = price)
+        }
+
+        service().checkNext(start)
+
+        assertNoPrice(changed)
+        assertEquals(price, price(unchanged))
+    }
+
+    @Test
+    fun `a block removes the price`() {
+        val option = dueOption(link(1))
+        answerPrice(price)
+        val service = service()
+        service.checkNext(start)
+
+        block()
+        service.checkNext(start + 18.hours)
+
+        assertEquals("UNREACHABLE", row(option)!!.status)
+        assertNoPrice(option)
+    }
+
+    @Test
+    fun `a price that cannot be stored does not lose the status`() {
+        val impossible = listOf("100000000", "99999999.995", "1E+1000000", "0", "0.004", "-5")
+        val options = impossible.indices.map { dueOption(link(it)) }
+        val service = service()
+        checker.answer = { target ->
+            val total = BigDecimal(impossible[target.substringAfter("listing/").substringBefore("?").toInt()])
+            CheckResult.Checked(AvailabilityStatus.FREE, price = price.copy(total = total))
+        }
+
+        service.run(start, 1.hours)
+
+        assertEquals(impossible.size, checker.calls.size)
+        options.forEach {
+            assertEquals("FREE", row(it)!!.status)
+            assertNoPrice(it)
+        }
+    }
+
+    @Test
+    fun `the largest price and further decimals can be stored`() {
+        val largest = dueOption(link(1))
+        answerPrice(price.copy(total = BigDecimal("99999999.99")))
+        service().checkNext(start)
+        assertEquals(BigDecimal("99999999.99"), row(largest)!!.priceTotal)
+
+        val decimals = dueOption(link(2))
+        answerPrice(price.copy(total = BigDecimal("633.7549")))
+        service().checkNext(start + 1.hours)
+        assertEquals(BigDecimal("633.75"), row(decimals)!!.priceTotal)
+    }
+
+    private fun assertNoPrice(option: VoteOptions) =
+        row(
+            option,
+        )!!.let { assertEquals(listOf(null, null, null), listOf(it.priceTotal, it.priceGuests, it.priceNights)) }
 
     @Test
     fun `an option deleted during the check is ignored`() {

@@ -6,6 +6,7 @@ import er.codes.saltyvote.jooq.tables.references.VOTE_OPTION_AVAILABILITY
 import er.codes.saltyvote.vote.model.getAirbnbLink
 import org.jooq.DSLContext
 import org.springframework.stereotype.Service
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -16,6 +17,8 @@ import java.time.ZoneOffset
 class AvailabilityReadService(
     private val dsl: DSLContext,
     private val checkers: AvailabilityCheckers,
+    private val recentResults: RecentResults,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     /**
      * @param today the current date in UTC
@@ -36,20 +39,26 @@ class AvailabilityReadService(
                 }.toMap()
         if (targets.isEmpty()) return emptyMap()
 
-        return dsl
-            .selectFrom(VOTE_OPTION_AVAILABILITY)
-            .where(VOTE_OPTION_AVAILABILITY.VOTE_OPTION_ID.`in`(targets.keys))
-            .fetch()
-            .mapNotNull { row ->
-                val (checker, target) = targets.getValue(row.voteOptionId!!)
-                // The link changed since the check, so the result says nothing about the current one
-                if (row.site != checker.site || row.target != target) return@mapNotNull null
+        val rows =
+            dsl
+                .selectFrom(VOTE_OPTION_AVAILABILITY)
+                .where(VOTE_OPTION_AVAILABILITY.VOTE_OPTION_ID.`in`(targets.keys))
+                .fetch()
+                .associateBy { it.voteOptionId!! }
+        val now = clock.instant()
 
-                val status = AvailabilityStatus.entries.find { it.name == row.status } ?: return@mapNotNull null
-                if (status == AvailabilityStatus.UNREACHABLE && !checker.showUnreachable) return@mapNotNull null
-
-                val checkedAt = row.checkedAt ?: return@mapNotNull null
-                row.voteOptionId!! to OptionAvailabilityDto(status, checkedAt)
+        return targets
+            .mapNotNull { (optionId, target) ->
+                val result =
+                    rows[optionId]
+                        // If the link changed since the check, the result says nothing about the current one
+                        ?.takeIf { it.site == target.checker.site && it.target == target.target }
+                        ?.toResult()
+                        // Checked instantly when the link was entered, but the job has not updated the row yet
+                        ?: recentResults.findForOption(target, now)
+                        ?: return@mapNotNull null
+                val isShown = result.status != AvailabilityStatus.UNREACHABLE || target.checker.showUnreachable
+                if (isShown) optionId to result.toDto() else null
             }.toMap()
     }
 }

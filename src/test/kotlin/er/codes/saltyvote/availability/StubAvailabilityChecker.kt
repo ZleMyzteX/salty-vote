@@ -21,5 +21,7 @@ class StubAvailabilityChecker(
         return link.substringBefore("&tracking=")
     }
 
+    override fun hasDates(target: String) = "from=" in target
+
     override fun check(target: String): CheckResult = CheckResult.Checked(AvailabilityStatus.FREE)
 }

@@ -1,4 +1,5 @@
 apis/EnrichedVoteControllerApi.ts
+apis/ListingCheckControllerApi.ts
 apis/LocationControllerApi.ts
 apis/UserControllerApi.ts
 apis/VoteCollaboratorControllerApi.ts
@@ -16,10 +17,13 @@ models/CollaboratorDto.ts
 models/CreateAirbnbVoteDto.ts
 models/GeocodeResultDto.ts
 models/IndividualVoterDto.ts
+models/ListingCheckDto.ts
+models/ListingCheckRequestDto.ts
 models/MapOptionDto.ts
 models/OptionAvailabilityDto.ts
 models/OptionLocationDto.ts
 models/SetLocationDto.ts
+models/StayPriceDto.ts
 models/TravelOriginDto.ts
 models/UpdateVoteOptionDto.ts
 models/UserDetailDto.ts

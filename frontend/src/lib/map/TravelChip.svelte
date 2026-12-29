@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { OptionLocationDto } from '../../generated/models';
+	import Icon from '$lib/ui/Icon.svelte';
 	import { noRouteReason, routeText, straightLineText } from './travel';
 
 	export let location: OptionLocationDto | undefined;
@@ -30,11 +31,12 @@
 			type="button"
 			on:click|stopPropagation={onSelect}
 			title={tooltip ? `${tooltip} – show on map` : 'Show on map'}
-			class="rounded-md sm:whitespace-nowrap text-left text-blue-300 underline decoration-dotted underline-offset-2 hover:text-blue-200"
+			class="link inline-flex items-center gap-1.5 text-left"
 		>
+			<Icon name="map" />
 			{text}
 		</button>
 	{:else}
-		<span class="sm:whitespace-nowrap" title={tooltip}>{text}</span>
+		<span class="inline-flex items-center gap-1.5" title={tooltip}><Icon name="map" /> {text}</span>
 	{/if}
 {/if}

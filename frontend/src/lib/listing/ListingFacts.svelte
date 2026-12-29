@@ -1,0 +1,46 @@
+<script lang="ts">
+	import TravelChip from '$lib/map/TravelChip.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
+	import { formatEuro, isEntered } from '$lib/priceCheck';
+	import type { AirbnbVoteOptionEnrichedDto } from '../../generated/models';
+	import ListingPrice from './ListingPrice.svelte';
+
+	/** Prices, place and journey of an option, always in the same order. */
+	let {
+		option,
+		originName = 'the start',
+		onShowOnMap
+	}: {
+		option: Pick<AirbnbVoteOptionEnrichedDto, 'data' | 'location' | 'availability'>;
+		originName?: string;
+		onShowOnMap?: () => void;
+	} = $props();
+
+	const data = $derived(option.data);
+	const itemClass = 'flex items-center gap-1.5';
+</script>
+
+{#if data}
+	<div class="space-y-2 text-sm text-muted">
+		{#if data.totalPrice > 0 || isEntered(data.airbnbPrice) || option.availability?.price}
+			<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+				{#if data.totalPrice > 0}
+					<span><strong class="text-lg font-semibold text-ink">{formatEuro(data.totalPrice)}</strong> total per person</span>
+				{/if}
+				<ListingPrice {option} />
+			</div>
+		{/if}
+		<ul class="flex flex-wrap gap-x-4 gap-y-1.5">
+			{#if data.country}<li class={itemClass}><Icon name="pin" /> {data.country}</li>{/if}
+			<li class={itemClass}>
+				<Icon name={data.flightNeeded ? 'plane' : 'car'} />
+				{data.flightNeeded ? 'Flight' : 'Car'}{data.travelTime > 0 ? `, ${data.travelTime} h` : ''}
+			</li>
+			{#if option.location}
+				<li class="flex">
+					<TravelChip location={option.location} {originName} flightNeeded={data.flightNeeded} onSelect={onShowOnMap ?? null} />
+				</li>
+			{/if}
+		</ul>
+	</div>
+{/if}

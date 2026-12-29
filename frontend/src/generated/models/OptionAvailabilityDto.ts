@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from '../runtime';
+import type { StayPriceDto } from './StayPriceDto';
+import {
+    StayPriceDtoFromJSON,
+    StayPriceDtoFromJSONTyped,
+    StayPriceDtoToJSON,
+    StayPriceDtoToJSONTyped,
+} from './StayPriceDto';
+
 /**
  * 
  * @export
@@ -31,6 +39,12 @@ export interface OptionAvailabilityDto {
      * @memberof OptionAvailabilityDto
      */
     checkedAt: Date;
+    /**
+     * 
+     * @type {StayPriceDto}
+     * @memberof OptionAvailabilityDto
+     */
+    price?: StayPriceDto;
 }
 
 
@@ -69,6 +83,7 @@ export function OptionAvailabilityDtoFromJSONTyped(json: any, ignoreDiscriminato
         
         'status': json['status'],
         'checkedAt': (new Date(json['checkedAt'])),
+        'price': json['price'] == null ? undefined : StayPriceDtoFromJSON(json['price']),
     };
 }
 
@@ -85,6 +100,7 @@ export function OptionAvailabilityDtoToJSONTyped(value?: OptionAvailabilityDto |
         
         'status': value['status'],
         'checkedAt': value['checkedAt'].toISOString(),
+        'price': StayPriceDtoToJSON(value['price']),
     };
 }
 

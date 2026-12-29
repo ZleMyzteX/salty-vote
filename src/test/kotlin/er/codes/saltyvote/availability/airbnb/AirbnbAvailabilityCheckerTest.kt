@@ -38,6 +38,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** The check without the price query, which is switched off here. See [AirbnbPriceCheckTest] for both together. */
 @ExtendWith(OutputCaptureExtension::class)
 class AirbnbAvailabilityCheckerTest {
     private val server = AirbnbTestServer()
@@ -45,6 +46,7 @@ class AirbnbAvailabilityCheckerTest {
     private val properties =
         AvailabilityProperties().apply {
             airbnb.calendarOperationId = "op1"
+            airbnb.priceOperationId = ""
             airbnb.apiKey = "key1"
         }
     private val calendarPath = "/api/v3/StaysPdpAtomicAvailabilityCalendarV2Query/op1"
@@ -60,7 +62,12 @@ class AirbnbAvailabilityCheckerTest {
     private fun checker(timeout: Duration = Duration.ofSeconds(5)): AirbnbAvailabilityChecker {
         val pageClient = server.client(timeout)
         val clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
-        return AirbnbAvailabilityChecker(pageClient, AirbnbCalendarClient(pageClient, properties), clock)
+        return AirbnbAvailabilityChecker(
+            pageClient,
+            AirbnbPriceClient(pageClient, properties),
+            AirbnbCalendarClient(pageClient, properties),
+            clock,
+        )
     }
 
     private fun status(target: String): AvailabilityStatus = (checker.check(target) as CheckResult.Checked).status
@@ -87,20 +94,46 @@ class AirbnbAvailabilityCheckerTest {
     // targetOf
 
     @Test
+    fun `only targets with valid dates have dates`() {
+        val withDates = listOf("$room?$freeStay", "$share?$freeStay&adults=2")
+        val without = listOf(room, share, "$room?check_in=2027-05-18&check_out=2027-05-15")
+
+        withDates.forEach { assertEquals(true, checker.hasDates(checker.targetOf(it, today)!!), it) }
+        without.forEach { assertEquals(false, checker.hasDates(checker.targetOf(it, today)!!), it) }
+    }
+
+    @Test
     fun `links with the same meaning have the same target`() {
-        val expected = "$room?check_in=2027-07-03&check_out=2027-07-10"
+        val dates = "check_in=2027-07-03&check_out=2027-07-10"
 
         listOf(
-            "$room?check_in=2027-07-03&check_out=2027-07-10",
-            "https://www.airbnb.de/rooms/123/?s=76&check_out=2027-07-10&adults=4&check_in=2027-07-03#photos",
-            "https://airbnb.com.au/rooms/plus/123?check_in=2027-07-03&check_out=2027-07-10",
-        ).forEach { assertEquals(expected, checker.targetOf(it, today)) }
+            "$room?$dates",
+            "https://airbnb.com.au/rooms/plus/123?$dates&adults=0&children=0",
+            // Without an adult, the link does not say who travels
+            "$room?$dates&children=2&pets=1&guests=4",
+        ).forEach { assertEquals("$room?$dates", checker.targetOf(it, today), it) }
+
+        listOf(
+            "$room?$dates&adults=4&children=2",
+            "https://www.airbnb.de/rooms/123/?s=76&check_out=2027-07-10&children=2&adults=4&check_in=2027-07-03#photos",
+            "$room?$dates&adults=4&children=2&infants=0&pets=&guests=9",
+        ).forEach { assertEquals("$room?$dates&adults=4&children=2", checker.targetOf(it, today), it) }
+    }
+
+    @Test
+    fun `targets name all guests in a fixed order and keep their meaning`() {
+        val expected = "$room?$freeStay&adults=2&children=1&infants=3&pets=4"
+
+        assertEquals(expected, checker.targetOf("$room?pets=4&infants=3&children=1&adults=2&$freeStay", today))
+        assertEquals(expected, checker.targetOf(expected, today))
+        assertEquals("$share?$freeStay&adults=2", checker.targetOf("$share?adults=2&$freeStay", today))
     }
 
     @Test
     fun `links without valid dates have the bare listing as target`() {
         assertEquals(room, checker.targetOf("https://www.airbnb.de/rooms/123?s=76", today))
         assertEquals(room, checker.targetOf("$room?check_in=2027-07-03", today))
+        assertEquals(room, checker.targetOf("$room?adults=4&children=2", today))
         assertEquals(room, checker.targetOf("$room?check_in=2027-07-10&check_out=2027-07-03", today))
     }
 

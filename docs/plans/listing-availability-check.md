@@ -94,7 +94,7 @@ So the check-out day must be judged by `availableForCheckout`, never by `availab
 - The next check is stored per option: `now + 24h ± 6h`, random. Restarts cause no burst.
 - One check at a time, with a random 8–25 minute gap. Capacity is roughly 87 checks a day; log a warning if more are due.
 - New options and changed links are first checked after a random 5–60 minutes, subject to the same gap.
-- Normally one request per check, at most two. Only the months needed. No images, no retry inside a run.
+- Normally one request per check, at most three (two before `listing-price-check.md` added the price query). Only the months needed. No images, no retry inside a run.
 - On 403, 429 or 503, all checks for that site pause for 24–48 h, or for `Retry-After` if that is longer.
 - Same user agent and headers as the existing scraper, through one shared client.
 

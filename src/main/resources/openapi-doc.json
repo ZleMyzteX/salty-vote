@@ -571,6 +571,36 @@
                 }
             }
         },
+        "/api/v1/listings/check": {
+            "post": {
+                "tags": [
+                    "listing-check-controller"
+                ],
+                "operationId": "checkListing",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ListingCheckRequestDto"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "*/*": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ListingCheckDto"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/votes/airbnb/{voteId}/status": {
             "patch": {
                 "tags": [
@@ -1443,6 +1473,83 @@
                     "optionId"
                 ]
             },
+            "ListingCheckRequestDto": {
+                "type": "object",
+                "properties": {
+                    "link": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "link"
+                ]
+            },
+            "ListingCheckDto": {
+                "type": "object",
+                "properties": {
+                    "outcome": {
+                        "type": "string",
+                        "enum": [
+                            "CHECKED",
+                            "NOTHING_TO_CHECK",
+                            "NOT_NOW"
+                        ]
+                    },
+                    "availability": {
+                        "$ref": "#/components/schemas/OptionAvailabilityDto"
+                    }
+                },
+                "required": [
+                    "outcome"
+                ]
+            },
+            "OptionAvailabilityDto": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "FREE",
+                            "LISTED",
+                            "BOOKED",
+                            "NOT_BOOKABLE",
+                            "GONE",
+                            "UNREACHABLE"
+                        ]
+                    },
+                    "checkedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "price": {
+                        "$ref": "#/components/schemas/StayPriceDto"
+                    }
+                },
+                "required": [
+                    "checkedAt",
+                    "status"
+                ]
+            },
+            "StayPriceDto": {
+                "type": "object",
+                "properties": {
+                    "total": {
+                        "type": "number"
+                    },
+                    "guests": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "nights": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "nights",
+                    "total"
+                ]
+            },
             "VoteSubmissionResponseDto": {
                 "type": "object",
                 "properties": {
@@ -1829,30 +1936,6 @@
                     "id",
                     "isMine",
                     "label"
-                ]
-            },
-            "OptionAvailabilityDto": {
-                "type": "object",
-                "properties": {
-                    "status": {
-                        "type": "string",
-                        "enum": [
-                            "FREE",
-                            "LISTED",
-                            "BOOKED",
-                            "NOT_BOOKABLE",
-                            "GONE",
-                            "UNREACHABLE"
-                        ]
-                    },
-                    "checkedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                },
-                "required": [
-                    "checkedAt",
-                    "status"
                 ]
             },
             "VoteWithEnrichedAirbnbOptionsDto": {

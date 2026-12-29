@@ -28,7 +28,9 @@ class ScrapeEventHandler(
         try {
             val result = scrapeService.scrape(event)
 
-            if (result.success) {
+            if (result.postponedUntil != null) {
+                retryService.postponeScrape(event, result.postponedUntil)
+            } else if (result.success) {
                 log.info { "Successfully scraped vote option ${event.voteOptionId}" }
                 // Remove from retry queue if it was there from a previous failure
                 retryService.removeSuccessfulScrape(event.voteOptionId)

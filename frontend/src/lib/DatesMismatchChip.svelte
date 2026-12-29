@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/ui/Icon.svelte';
 	import { compareLinkDates, formatDateRange, type StayDates } from '$lib/listingDates';
 
 	export let link: string | undefined;
@@ -8,7 +9,8 @@
 </script>
 
 {#if comparison.kind === 'different'}
-	<span class="my-1 inline-block rounded-lg border border-amber-600 bg-amber-900/30 px-2 py-0.5 text-xs font-medium text-amber-300">
-		⚠️ Dates differ: link {formatDateRange(comparison.link)}, vacation {formatDateRange(comparison.vacation)}
-	</span>
+	<p class="flex gap-2 text-sm text-warn">
+		<Icon name="alert" class="mt-0.5 size-4" />
+		<span>Dates differ: link {formatDateRange(comparison.link)}, vacation {formatDateRange(comparison.vacation)}</span>
+	</p>
 {/if}

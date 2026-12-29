@@ -1,5 +1,6 @@
 package er.codes.saltyvote.availability
 
+import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
 
@@ -23,6 +24,15 @@ interface AvailabilityChecker {
         link: String,
         today: LocalDate,
     ): String?
+
+    /**
+     * Whether a target returned by [targetOf] contains the dates of a stay. Without dates there is nothing to check
+     * the moment someone enters a link: that the listing exists already shows when it is scraped.
+     *
+     * The default suits websites whose links always have dates. Same rules as for [targetOf]: must not throw or send
+     * requests.
+     */
+    fun hasDates(target: String): Boolean = true
 
     /**
      * Asks the website about a target returned by [targetOf]. Never throws for HTTP or network errors.
@@ -51,12 +61,28 @@ enum class AvailabilityStatus {
     UNREACHABLE,
 }
 
+/**
+ * What the website charges for the stay in a link
+ *
+ * @param total in EUR, for the whole stay including taxes and fees
+ * @param guests adults and children the price is for; null if the link does not say, it is then for one guest
+ */
+data class StayPrice(
+    val total: BigDecimal,
+    val guests: Int?,
+    val nights: Int,
+)
+
 /** Outcome of [AvailabilityChecker.check] */
 sealed interface CheckResult {
-    /** @param detail for logs and debugging, never shown to users */
+    /**
+     * @param detail for logs and debugging, never shown to users
+     * @param price null if the website has none, or it is unknown
+     */
     data class Checked(
         val status: AvailabilityStatus,
         val detail: String? = null,
+        val price: StayPrice? = null,
     ) : CheckResult
 
     /**

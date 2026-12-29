@@ -61,7 +61,9 @@ class ScrapeRetryScheduler(
                         }
                     }
 
-                if (result.success) {
+                if (result.postponedUntil != null) {
+                    retryService.postponeScrape(event, result.postponedUntil)
+                } else if (result.success) {
                     retryService.removeSuccessfulScrape(event.voteOptionId)
                     log.info { "Successfully processed vote option ${event.voteOptionId} on retry" }
                 } else {

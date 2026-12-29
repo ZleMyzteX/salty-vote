@@ -11,6 +11,7 @@ import er.codes.saltyvote.jooq.keys.VOTE_OPTION_AVAILABILITY__VOTE_OPTION_AVAILA
 import er.codes.saltyvote.jooq.tables.VoteOptions.VoteOptionsPath
 import er.codes.saltyvote.jooq.tables.records.VoteOptionAvailabilityRecord
 
+import java.math.BigDecimal
 import java.time.OffsetDateTime
 
 import kotlin.collections.Collection
@@ -112,6 +113,21 @@ open class VoteOptionAvailability(
      * The column <code>public.vote_option_availability.next_check_at</code>.
      */
     val NEXT_CHECK_AT: TableField<VoteOptionAvailabilityRecord, OffsetDateTime?> = createField(DSL.name("next_check_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "")
+
+    /**
+     * The column <code>public.vote_option_availability.price_total</code>.
+     */
+    val PRICE_TOTAL: TableField<VoteOptionAvailabilityRecord, BigDecimal?> = createField(DSL.name("price_total"), SQLDataType.NUMERIC(10, 2), this, "")
+
+    /**
+     * The column <code>public.vote_option_availability.price_guests</code>.
+     */
+    val PRICE_GUESTS: TableField<VoteOptionAvailabilityRecord, Int?> = createField(DSL.name("price_guests"), SQLDataType.INTEGER, this, "")
+
+    /**
+     * The column <code>public.vote_option_availability.price_nights</code>.
+     */
+    val PRICE_NIGHTS: TableField<VoteOptionAvailabilityRecord, Int?> = createField(DSL.name("price_nights"), SQLDataType.INTEGER, this, "")
 
     private constructor(alias: Name, aliased: Table<VoteOptionAvailabilityRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<VoteOptionAvailabilityRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)

@@ -252,4 +252,24 @@ class ScrapeRetryBackoffTest : VoteTestSupport() {
 
         assertEquals(start.plus(minutes(5)), retryService.nextAttemptOf(option.id!!))
     }
+
+    @Test
+    fun `a paused website is tried again when the pause ends, without counting a failure`() {
+        val option = option()
+        repeat(3) { fail(option, start) }
+        val pauseEnd = start.plus(Duration.ofHours(30))
+        result = ScrapeResult.postponed(pauseEnd)
+
+        tick(start.plus(minutes(20)))
+        assertEquals(1, scrapesOf(option).size)
+        assertEquals(pauseEnd, retryService.nextAttemptOf(option.id!!))
+
+        tick(pauseEnd.minusSeconds(1))
+        assertEquals(1, scrapesOf(option).size)
+
+        result = ScrapeResult.failure("timeout")
+        tick(pauseEnd)
+        assertEquals(2, scrapesOf(option).size)
+        assertEquals(pauseEnd.plus(minutes(40)), retryService.nextAttemptOf(option.id!!))
+    }
 }

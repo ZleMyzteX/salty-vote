@@ -15,11 +15,17 @@ interface DateSite {
   matches: (host: string) => boolean;
   checkIn: string;
   checkOut: string;
+  /** The listing a path leads to, null for all other pages such as a search */
+  listing: (url: URL) => string | null;
+  /** The parameters with the numbers of guests, which the price depends on */
+  guests: string[];
 }
 
-// Keep in sync with AirbnbUrl.HOST in the backend
+// Keep in sync with AirbnbUrl in the backend
 const AIRBNB_HOST =
   /^(?:[a-z0-9-]+\.)?airbnb\.(?:com|cat|[a-z]{2}|com?\.[a-z]{2})$/;
+const AIRBNB_ROOM = /^\/(?:[a-z-]+\/)?rooms\/(?:plus\/|luxury\/)?(\d+)\/?$/;
+const AIRBNB_SHARE_LINK = /^\/[lh]\/[^/]+\/?$/;
 
 /** The websites whose links carry dates; a new one is one more entry. */
 const SITES: DateSite[] = [
@@ -27,6 +33,11 @@ const SITES: DateSite[] = [
     matches: (host) => AIRBNB_HOST.test(host),
     checkIn: "check_in",
     checkOut: "check_out",
+    // A room is the same on every country domain; only the website knows where a share link leads
+    listing: ({ hostname, pathname }) =>
+      AIRBNB_ROOM.exec(pathname)?.[1] ??
+      (AIRBNB_SHARE_LINK.test(pathname) ? hostname + pathname : null),
+    guests: ["adults", "children", "infants", "pets"],
   },
 ];
 
@@ -127,6 +138,24 @@ export function linkDates(url: string): StayDates | null {
     params.get(link.site.checkIn),
     params.get(link.site.checkOut)
   );
+}
+
+/**
+ * Listing, dates and guests of a link as one key: links with the same key have the same availability and price.
+ * Null if there is nothing to check instantly: unknown site, no listing, or no dates.
+ */
+export function checkTarget(url: string): string | null {
+  const link = parseLink(url);
+  const dates = linkDates(url);
+  const listing = link?.site.listing(link.url);
+  if (!link || !dates || !listing) return null;
+
+  const guests = link.site.guests.map((name) => {
+    const value = link.url.searchParams.get(name) ?? "";
+    // Missing, invalid and zero mean the same
+    return /^\d+$/.test(value) ? Number(value) : 0;
+  });
+  return [listing, dates.checkIn, dates.checkOut, ...guests].join(" ");
 }
 
 /**

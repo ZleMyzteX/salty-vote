@@ -3,7 +3,7 @@
 	import { ResponseError } from '../../generated/runtime';
 	import type { GeocodeResultDto } from '../../generated/models';
 	import ListingMap from './ListingMap.svelte';
-	import { inputClass } from '$lib/optionForm';
+	import Icon from '$lib/ui/Icon.svelte';
 	import type { LocationDraft } from './location';
 	import type { MapMarker } from './markers';
 	import { sourceLabel } from './travel';
@@ -77,7 +77,7 @@
 					latitude: location.latitude,
 					longitude: location.longitude,
 					label: location.displayName || 'Chosen location',
-					colour: '#60a5fa',
+					colour: 'var(--color-accent)',
 					popup: { lines: [] }
 				} satisfies MapMarker
 			]
@@ -85,12 +85,15 @@
 </script>
 
 <div class="space-y-3">
-	<p class="text-sm text-gray-300">
+	<p class="flex gap-2 text-sm">
+		<Icon name="pin" class="mt-0.5 size-4 text-muted" />
 		{#if location}
-			📍 {location.displayName || [location.city, location.countryCode].filter(Boolean).join(', ') || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
-			<span class="text-xs text-gray-400">({sourceLabel(location.source)})</span>
+			<span class="min-w-0 break-words">
+				{location.displayName || [location.city, location.countryCode].filter(Boolean).join(', ') || `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`}
+				<span class="text-muted">({sourceLabel(location.source)})</span>
+			</span>
 		{:else}
-			<span class="text-gray-400">No location yet – search a place or pick it on the map.</span>
+			<span class="text-muted">No location yet. Search a place or pick it on the map.</span>
 		{/if}
 	</p>
 
@@ -101,30 +104,25 @@
 			on:keydown={handleKeydown}
 			placeholder="City or address, e.g. Medveja"
 			aria-label="Search a place"
-			class={inputClass}
+			class="field"
 		/>
-		<button
-			type="button"
-			on:click={search}
-			disabled={searching || query.trim().length < 2}
-			class="rounded-xl bg-gray-600 px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-gray-500 disabled:opacity-50"
-		>
+		<button type="button" on:click={search} disabled={searching || query.trim().length < 2} class="btn btn-secondary">
 			{searching ? 'Searching…' : 'Search'}
 		</button>
 	</div>
 
 	{#if searchError}
-		<p class="text-sm text-red-400">{searchError}</p>
+		<p role="alert" class="text-sm text-bad">{searchError}</p>
 	{:else if results && results.length === 0}
-		<p class="text-sm text-gray-400">No results for “{lastQuery}”.</p>
+		<p role="status" class="text-sm text-muted">No results for “{lastQuery}”.</p>
 	{:else if results}
-		<ul class="divide-y divide-gray-700 overflow-hidden rounded-xl border border-gray-600">
+		<ul aria-label="Search results" class="divide-y divide-line overflow-hidden rounded-xl bg-raised">
 			{#each results as result}
 				<li>
 					<button
 						type="button"
 						on:click={() => choose(result)}
-						class="w-full bg-gray-800/60 px-3 py-2 text-left text-sm text-gray-200 hover:bg-gray-700"
+						class="min-h-11 w-full px-3.5 py-2 text-left text-sm hover:text-accent focus-visible:-outline-offset-2"
 					>
 						{result.displayName}
 					</button>
@@ -134,26 +132,17 @@
 	{/if}
 
 	<div class="flex flex-wrap gap-2">
-		<button
-			type="button"
-			on:click={() => (picking = !picking)}
-			class="rounded-lg border border-gray-600 bg-gray-700/50 px-3 py-1.5 text-sm font-semibold text-white hover:bg-gray-600/50"
-		>
-			{picking ? 'Hide map' : '🗺️ Pick on map'}
+		<button type="button" on:click={() => (picking = !picking)} aria-expanded={picking} class="btn btn-secondary">
+			<Icon name="map" />
+			{picking ? 'Hide map' : 'Pick on map'}
 		</button>
 		{#if location}
-			<button
-				type="button"
-				on:click={() => onChange(null)}
-				class="rounded-lg border border-red-800 bg-red-900/20 px-3 py-1.5 text-sm font-semibold text-red-300 hover:bg-red-900/40"
-			>
-				Clear location
-			</button>
+			<button type="button" on:click={() => onChange(null)} class="btn btn-danger">Clear location</button>
 		{/if}
 	</div>
 
 	{#if picking}
-		<p class="text-xs text-gray-400">Click the map to place the pin.</p>
+		<p class="text-sm text-muted">Click the map to place the pin.</p>
 		<ListingMap
 			markers={pinMarkers}
 			refit={false}

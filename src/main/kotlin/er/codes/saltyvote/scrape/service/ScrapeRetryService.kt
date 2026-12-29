@@ -61,6 +61,27 @@ class ScrapeRetryService(
     }
 
     /**
+     * Queue a scrape that was not attempted because the website is paused. It is due when the pause ends and does not
+     * count as a failure, so the backoff stays as it was.
+     */
+    fun postponeScrape(
+        event: ScrapeDataEvent,
+        until: Instant,
+    ) {
+        failedScrapes.compute(event.voteOptionId) { _, existing ->
+            val previous = existing?.takeIf { isSameListing(it.scrapeDataEvent.targetUrl, event.targetUrl) }
+            FailedScrapeEvent(
+                scrapeDataEvent = event,
+                failureCount = previous?.failureCount ?: 0,
+                nextAttempt = until,
+                lastError = "Website is paused",
+                failureType = FailureType.FULL_SCRAPE_FAILED,
+            )
+        }
+        log.info { "Scrape of vote option ${event.voteOptionId} is postponed until $until" }
+    }
+
+    /**
      * Remove a successfully scraped event from the retry queue
      */
     fun removeSuccessfulScrape(voteOptionId: Long) {

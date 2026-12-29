@@ -1,4 +1,6 @@
 <script lang="ts">
+	// Not in app.css: Tailwind would inline it with paths to font files that the build does not contain
+	import '@fontsource-variable/bricolage-grotesque/wght.css';
 	import '../app.css';
 	import { page } from '$app/state';
 	import favicon from '$lib/assets/favicon.svg';

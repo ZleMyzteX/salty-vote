@@ -17,6 +17,7 @@ interface ScraperStrategy {
     /**
      * Scrapes property data from the given URL.
      * @return ScrapedData containing the extracted information, or null if scraping failed
+     * @throws WebsiteBlockedException if the website refuses requests; only for scrapers with a [site]
      */
     fun scrape(event: ScrapeDataEvent): ScrapedData?
 

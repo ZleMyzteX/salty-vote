@@ -166,6 +166,34 @@ class AvailabilityCheckService(
         }
 
     /**
+     * Starts a pause because another request to the site was blocked, for example a scrape. A pause that already lasts
+     * longer stays.
+     *
+     * @return the end of the pause
+     */
+    fun reportBlock(
+        site: String,
+        blocked: CheckResult.Blocked,
+    ): Instant =
+        lock.withLock {
+            val pause = startPause(site, blocked, clock.instant().storable())
+            // In memory it already applies, and the next run of the job stores what is missing
+            runCatching {
+                dsl.transaction { config ->
+                    val rows =
+                        config
+                            .dsl()
+                            .selectFrom(VOTE_OPTION_AVAILABILITY)
+                            .where(VOTE_OPTION_AVAILABILITY.SITE.eq(site))
+                            .fetch()
+                    applyPause(site, rows)
+                    rows.forEach { it.store() }
+                }
+            }.onFailure { log.error(it) { "Could not store the pause of $site" } }
+            pause.until
+        }
+
+    /**
      * Checks the target now if the site allows it. Never waits for another check, but tells the caller to do so.
      *
      * @param maxLockWait how long to wait for a transaction of another check; without success the check is refused
@@ -284,9 +312,7 @@ class AvailabilityCheckService(
             }
 
             is CheckResult.Blocked -> {
-                val pause = pauseAfter(answer, checker.site, now)
-                log.warn { "Blocked by ${checker.site}, no checks there until ${pause.until}: ${answer.detail}" }
-                pauses[checker.site] = pause
+                val pause = startPause(checker.site, answer, now)
                 AvailabilityResult(
                     site = checker.site,
                     target = target,
@@ -447,13 +473,34 @@ class AvailabilityCheckService(
             // The others stay due, in case their link changes back before the next run
             if (stillMeant) row.nextCheckAt = result.nextCheckAt.toUtc()
         }
-        pauses[result.site]?.let { pause ->
+        applyPause(result.site, rows)
+        rows.forEach { it.store() }
+    }
+
+    /** Postpones the checks of a paused site and makes sure that the pause survives a restart */
+    private fun applyPause(
+        site: String,
+        rows: Collection<VoteOptionAvailabilityRecord>,
+    ) {
+        pauses[site]?.let { pause ->
             rows
                 .filter { it.nextCheckAt!!.toInstant() < pause.until }
                 .forEach { it.nextCheckAt = pause.until.toUtc() }
         }
         keepPausesStored(rows)
-        rows.forEach { it.store() }
+    }
+
+    /** Requires the lock. A check and a scrape can be blocked at the same time; the longer pause counts */
+    private fun startPause(
+        site: String,
+        blocked: CheckResult.Blocked,
+        now: Instant,
+    ): Pause {
+        val new = pauseAfter(blocked, site, now)
+        val pause = pauses[site]?.takeIf { it.until > new.until } ?: new
+        log.warn { "Blocked by $site, no requests there until ${pause.until}: ${blocked.detail}" }
+        pauses[site] = pause
+        return pause
     }
 
     private fun pauseAfter(

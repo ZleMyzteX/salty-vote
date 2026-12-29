@@ -13,12 +13,8 @@ import er.codes.saltyvote.scrape.scrapers.StayGuests
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.time.Clock
-import java.time.Duration
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /**
@@ -201,23 +197,9 @@ class AirbnbAvailabilityChecker(
         }
 
     private fun blocked(page: AirbnbPage): CheckResult.Blocked? {
-        if (page.status !in BLOCK_STATUSES || !AirbnbUrl.isAirbnb(page.url)) return null
-        val retryAfter = page.header("Retry-After")?.let(::parseRetryAfter)
-        log.warn { "Airbnb refused a request with status ${page.status}, Retry-After: $retryAfter" }
-        return CheckResult.Blocked("status ${page.status}", retryAfter)
-    }
-
-    /** The header contains either seconds or an HTTP date */
-    private fun parseRetryAfter(value: String): Duration? {
-        val pause =
-            if (SECONDS.matches(value.trim())) {
-                Duration.ofSeconds(value.trim().toLong())
-            } else {
-                runCatching { ZonedDateTime.parse(value.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }
-                    .getOrNull()
-                    ?.let { Duration.between(Instant.now(clock), it) }
-            }
-        return pause?.takeIf { it.isPositive }
+        val block = page.block(clock.instant()) ?: return null
+        log.warn { "Airbnb refused a request: ${block.detail}, Retry-After: ${block.retryAfter}" }
+        return CheckResult.Blocked(block.detail, block.retryAfter)
     }
 
     private fun isPast(dates: StayDates) = dates.checkIn < LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
@@ -235,9 +217,5 @@ class AirbnbAvailabilityChecker(
         const val MAX_YEARS = 2L
 
         val GONE_STATUSES = setOf(404, 410)
-        val BLOCK_STATUSES = setOf(403, 429, 503)
-
-        // Limited so that adding the pause to the current time cannot overflow
-        val SECONDS = Regex("""\d{1,9}""")
     }
 }

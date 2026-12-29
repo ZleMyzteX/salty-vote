@@ -2,6 +2,7 @@ package er.codes.saltyvote.scrape.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import er.codes.saltyvote.availability.AvailabilityCheckService
+import er.codes.saltyvote.availability.CheckResult
 import er.codes.saltyvote.jooq.tables.daos.LocalPictureStoreDao
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionExternalDataDao
 import er.codes.saltyvote.location.service.LocationService
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.AfterEach
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,6 +69,18 @@ class ScrapeDuringPauseTest {
         val result = service.scrape(ScrapeDataEvent("https://www.airbnb.at/rooms/123", 1))
 
         assertNull(result.postponedUntil)
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun `a block while scraping pauses the website`() {
+        server.on("/rooms/123", 429, headers = mapOf("Retry-After" to "60"))
+        val blocked = CheckResult.Blocked("status 429", Duration.ofSeconds(60))
+        `when`(checks.reportBlock("airbnb", blocked)).thenReturn(pauseEnd)
+
+        val result = service.scrape(ScrapeDataEvent("https://www.airbnb.at/rooms/123", 1))
+
+        assertEquals(pauseEnd, result.postponedUntil)
         assertEquals(1, server.requests.size)
     }
 

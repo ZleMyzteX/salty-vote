@@ -8,6 +8,7 @@ import er.codes.saltyvote.jooq.AbstractSpringDAOImpl
 import er.codes.saltyvote.jooq.tables.VoteOptionAvailability
 import er.codes.saltyvote.jooq.tables.records.VoteOptionAvailabilityRecord
 
+import java.math.BigDecimal
 import java.time.OffsetDateTime
 
 import kotlin.collections.List
@@ -111,4 +112,37 @@ open class VoteOptionAvailabilityDao(configuration: Configuration?) : AbstractSp
      * Fetch records that have <code>next_check_at IN (values)</code>
      */
     fun fetchByNextCheckAt(vararg values: OffsetDateTime): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetch(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.NEXT_CHECK_AT, *values)
+
+    /**
+     * Fetch records that have <code>price_total BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfPriceTotal(lowerInclusive: BigDecimal?, upperInclusive: BigDecimal?): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetchRange(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.PRICE_TOTAL, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>price_total IN (values)</code>
+     */
+    fun fetchByPriceTotal(vararg values: BigDecimal): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetch(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.PRICE_TOTAL, *values)
+
+    /**
+     * Fetch records that have <code>price_guests BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfPriceGuests(lowerInclusive: Int?, upperInclusive: Int?): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetchRange(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.PRICE_GUESTS, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>price_guests IN (values)</code>
+     */
+    fun fetchByPriceGuests(vararg values: Int): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetch(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.PRICE_GUESTS, *values.toTypedArray())
+
+    /**
+     * Fetch records that have <code>price_nights BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfPriceNights(lowerInclusive: Int?, upperInclusive: Int?): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetchRange(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.PRICE_NIGHTS, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>price_nights IN (values)</code>
+     */
+    fun fetchByPriceNights(vararg values: Int): List<er.codes.saltyvote.jooq.tables.pojos.VoteOptionAvailability> = fetch(VoteOptionAvailability.VOTE_OPTION_AVAILABILITY.PRICE_NIGHTS, *values.toTypedArray())
 }

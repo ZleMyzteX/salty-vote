@@ -6,6 +6,7 @@ package er.codes.saltyvote.jooq.tables.records
 
 import er.codes.saltyvote.jooq.tables.VoteOptionAvailability
 
+import java.math.BigDecimal
 import java.time.OffsetDateTime
 
 import org.jooq.Record1
@@ -46,6 +47,18 @@ open class VoteOptionAvailabilityRecord() : UpdatableRecordImpl<VoteOptionAvaila
         set(value): Unit = set(6, value)
         get(): OffsetDateTime? = get(6) as OffsetDateTime?
 
+    open var priceTotal: BigDecimal?
+        set(value): Unit = set(7, value)
+        get(): BigDecimal? = get(7) as BigDecimal?
+
+    open var priceGuests: Int?
+        set(value): Unit = set(8, value)
+        get(): Int? = get(8) as Int?
+
+    open var priceNights: Int?
+        set(value): Unit = set(9, value)
+        get(): Int? = get(9) as Int?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -55,7 +68,7 @@ open class VoteOptionAvailabilityRecord() : UpdatableRecordImpl<VoteOptionAvaila
     /**
      * Create a detached, initialised VoteOptionAvailabilityRecord
      */
-    constructor(voteOptionId: Long? = null, site: String? = null, target: String? = null, status: String? = null, detail: String? = null, checkedAt: OffsetDateTime? = null, nextCheckAt: OffsetDateTime? = null): this() {
+    constructor(voteOptionId: Long? = null, site: String? = null, target: String? = null, status: String? = null, detail: String? = null, checkedAt: OffsetDateTime? = null, nextCheckAt: OffsetDateTime? = null, priceTotal: BigDecimal? = null, priceGuests: Int? = null, priceNights: Int? = null): this() {
         this.voteOptionId = voteOptionId
         this.site = site
         this.target = target
@@ -63,6 +76,9 @@ open class VoteOptionAvailabilityRecord() : UpdatableRecordImpl<VoteOptionAvaila
         this.detail = detail
         this.checkedAt = checkedAt
         this.nextCheckAt = nextCheckAt
+        this.priceTotal = priceTotal
+        this.priceGuests = priceGuests
+        this.priceNights = priceNights
         resetTouchedOnNotNull()
     }
 
@@ -78,6 +94,9 @@ open class VoteOptionAvailabilityRecord() : UpdatableRecordImpl<VoteOptionAvaila
             this.detail = value.detail
             this.checkedAt = value.checkedAt
             this.nextCheckAt = value.nextCheckAt
+            this.priceTotal = value.priceTotal
+            this.priceGuests = value.priceGuests
+            this.priceNights = value.priceNights
             resetTouchedOnNotNull()
         }
     }

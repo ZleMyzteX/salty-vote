@@ -5,6 +5,7 @@ package er.codes.saltyvote.jooq.tables.pojos
 
 
 import java.io.Serializable
+import java.math.BigDecimal
 import java.time.OffsetDateTime
 
 
@@ -19,7 +20,10 @@ data class VoteOptionAvailability(
     var status: String? = null,
     var detail: String? = null,
     var checkedAt: OffsetDateTime? = null,
-    var nextCheckAt: OffsetDateTime? = null
+    var nextCheckAt: OffsetDateTime? = null,
+    var priceTotal: BigDecimal? = null,
+    var priceGuests: Int? = null,
+    var priceNights: Int? = null
 ): Serializable {
 
 
@@ -73,6 +77,24 @@ data class VoteOptionAvailability(
         }
         else if (this.nextCheckAt != o.nextCheckAt)
             return false
+        if (this.priceTotal == null) {
+            if (o.priceTotal != null)
+                return false
+        }
+        else if (this.priceTotal != o.priceTotal)
+            return false
+        if (this.priceGuests == null) {
+            if (o.priceGuests != null)
+                return false
+        }
+        else if (this.priceGuests != o.priceGuests)
+            return false
+        if (this.priceNights == null) {
+            if (o.priceNights != null)
+                return false
+        }
+        else if (this.priceNights != o.priceNights)
+            return false
         return true
     }
 
@@ -86,6 +108,9 @@ data class VoteOptionAvailability(
         result = prime * result + (if (this.detail == null) 0 else this.detail.hashCode())
         result = prime * result + (if (this.checkedAt == null) 0 else this.checkedAt.hashCode())
         result = prime * result + (if (this.nextCheckAt == null) 0 else this.nextCheckAt.hashCode())
+        result = prime * result + (if (this.priceTotal == null) 0 else this.priceTotal.hashCode())
+        result = prime * result + (if (this.priceGuests == null) 0 else this.priceGuests.hashCode())
+        result = prime * result + (if (this.priceNights == null) 0 else this.priceNights.hashCode())
         return result
     }
 
@@ -99,6 +124,9 @@ data class VoteOptionAvailability(
         sb.append(", ").append(detail)
         sb.append(", ").append(checkedAt)
         sb.append(", ").append(nextCheckAt)
+        sb.append(", ").append(priceTotal)
+        sb.append(", ").append(priceGuests)
+        sb.append(", ").append(priceNights)
 
         sb.append(")")
         return sb.toString()

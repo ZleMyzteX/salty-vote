@@ -33,9 +33,9 @@ export function travelLines(
   const place = [location.city, location.countryCode]
     .filter(Boolean)
     .join(", ");
-  if (place) lines.push(`📍 ${place}`);
+  if (place) lines.push(place);
   lines.push(`${straightLineText(location)} from ${originName}`);
-  lines.push(routeText(location) ?? `🚗 ${noRouteReason(location)}`);
+  lines.push(routeText(location) ?? noRouteReason(location));
   if (location.approximate) lines.push("Approximate location");
   return lines;
 }

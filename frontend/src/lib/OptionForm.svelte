@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { emptyOptionValues, inputClass, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
+	import { emptyOptionValues, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import type { StayDates } from '$lib/listingDates';
 	import LocationEditor from '$lib/map/LocationEditor.svelte';
@@ -40,29 +40,22 @@
 		onSubmit({ ...values });
 	}
 
+	const estimateClass = 'link inline-flex min-h-11 items-center text-left text-sm';
 </script>
 
-<div>
-	{#if title}
-		<h3 class="mb-4 font-semibold text-white">{title}</h3>
-	{/if}
+<!-- Sized by its container: the same form sits in narrow side columns and in wide cards -->
+<div class="@container space-y-5">
+	{#if title}<h3 class="text-lg font-semibold">{title}</h3>{/if}
 
-	{#if shownError}
-		<div class="mb-4 rounded-xl border-2 border-red-800 bg-red-900/30 p-3 text-center backdrop-blur-sm">
-			<p class="text-sm font-semibold text-red-400">{shownError}</p>
-		</div>
-	{/if}
-
-	<div class="grid gap-4 md:grid-cols-2">
-		<div class="md:col-span-2">
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Label *</label>
-			<input type="text" bind:value={values.label} placeholder="e.g., Beach House in Malibu" class={inputClass} />
-		</div>
-
-		<div class="md:col-span-2">
+	<div class="space-y-4">
+		<label class="block">
+			<span class="field-label">Label *</span>
+			<input type="text" bind:value={values.label} placeholder="e.g. Beach house in Malibu" class="field" />
+		</label>
+		<div>
 			<label class="block">
-				<span class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Link *</span>
-				<input type="url" bind:value={values.airbnbLink} placeholder="https://www.airbnb.com/..." class={inputClass} />
+				<span class="field-label">Airbnb link *</span>
+				<input type="url" bind:value={values.airbnbLink} placeholder="https://www.airbnb.com/..." class="field" />
 			</label>
 			<LinkDatesHint
 				link={values.airbnbLink}
@@ -71,96 +64,84 @@
 				onLinkChange={(link) => (values.airbnbLink = link)}
 			/>
 		</div>
-
-		<div class="md:col-span-2">
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Description</label>
-			<textarea bind:value={values.description} placeholder="Additional details..." rows="2" class={inputClass}></textarea>
-		</div>
-
-		<div class="md:col-span-2">
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Benefits</label>
-			<textarea bind:value={values.benefits} placeholder="What are the advantages?" rows="2" class={inputClass}></textarea>
-		</div>
-
-		<div class="md:col-span-2">
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Disadvantages</label>
-			<textarea bind:value={values.disadvantages} placeholder="What are the downsides?" rows="2" class={inputClass}></textarea>
-		</div>
-
-		<div class="md:col-span-2 rounded-xl border border-gray-600 bg-gray-800/40 p-3">
-			<h4 class="mb-2 text-sm font-semibold text-gray-300">Location</h4>
-			<LocationEditor location={values.location} onChange={(location) => (values.location = location)} />
-		</div>
-
-		<div>
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Country</label>
-			<input type="text" bind:value={values.country} placeholder="e.g., USA" class={inputClass} />
-			{#if estimatedCountry && estimatedCountry !== values.country}
-				<button
-					type="button"
-					on:click={() => (values.country = estimatedCountry!)}
-					class="mt-1 text-xs text-blue-400 hover:text-blue-300"
-				>
-					Use “{estimatedCountry}” from the location
-				</button>
-			{/if}
-		</div>
-
-		<div>
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Travel Time (hours)</label>
-			<input type="number" bind:value={values.travelTime} placeholder="0" class={inputClass} />
-			{#if estimatedHours != null && estimatedHours !== values.travelTime}
-				<button
-					type="button"
-					on:click={() => (values.travelTime = estimatedHours!)}
-					class="mt-1 text-xs text-blue-400 hover:text-blue-300"
-					title="Driving time without breaks; your own estimate may include flights or stops"
-				>
-					Use driving estimate ({estimatedHours} h)
-				</button>
-			{/if}
-		</div>
-
-		<div class="flex items-center">
-			<label class="flex cursor-pointer items-center">
-				<input
-					type="checkbox"
-					bind:checked={values.flightNeeded}
-					class="h-4 w-4 cursor-pointer rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500"
-				/>
-				<span class="ml-3 text-sm font-medium text-gray-300">Flight needed</span>
-			</label>
-		</div>
-
-		<div>
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Price (€)</label>
-			<input type="number" step="0.01" bind:value={values.airbnbPrice} placeholder="0.00" class={inputClass} />
-		</div>
-
-		<div>
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Total Price Per Person (€)</label>
-			<input type="number" step="0.01" bind:value={values.totalPrice} placeholder="0.00" class={inputClass} />
-		</div>
 	</div>
 
-	<div class="mt-4 flex gap-2">
-		<button
-			type="button"
-			on:click={handleSubmit}
-			disabled={submitting}
-			class="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
-		>
-			{submitting ? 'Saving...' : submitLabel}
-		</button>
-		{#if onCancel}
-			<button
-				type="button"
-				on:click={onCancel}
-				disabled={submitting}
-				class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
-			>
-				Cancel
+	<div class="border-t border-line pt-5">
+		<h4 class="mb-3 font-semibold">Price and journey</h4>
+		<div class="grid gap-4 @md:grid-cols-2">
+			<label class="block">
+				<span class="field-label">Airbnb price (€)</span>
+				<input type="number" step="0.01" bind:value={values.airbnbPrice} placeholder="0.00" class="field" />
+			</label>
+			<label class="block">
+				<span class="field-label">Total price per person (€)</span>
+				<input type="number" step="0.01" bind:value={values.totalPrice} placeholder="0.00" class="field" />
+			</label>
+			<div>
+				<label class="block">
+					<span class="field-label">Country</span>
+					<input type="text" bind:value={values.country} placeholder="e.g. USA" class="field" />
+				</label>
+				{#if estimatedCountry && estimatedCountry !== values.country}
+					<button type="button" on:click={() => (values.country = estimatedCountry!)} class={estimateClass}>
+						Use “{estimatedCountry}” from the location
+					</button>
+				{/if}
+			</div>
+			<div>
+				<label class="block">
+					<span class="field-label">Travel time (hours)</span>
+					<input type="number" bind:value={values.travelTime} placeholder="0" class="field" />
+				</label>
+				{#if estimatedHours != null && estimatedHours !== values.travelTime}
+					<button
+						type="button"
+						on:click={() => (values.travelTime = estimatedHours!)}
+						class={estimateClass}
+						title="Driving time without breaks; your own estimate may include flights or stops"
+					>
+						Use driving estimate ({estimatedHours} h)
+					</button>
+				{/if}
+			</div>
+		</div>
+		<label class="mt-2 inline-flex min-h-11 items-center gap-3 text-sm">
+			<input type="checkbox" bind:checked={values.flightNeeded} class="checkbox" />
+			Flight needed
+		</label>
+	</div>
+
+	<div class="space-y-4 border-t border-line pt-5">
+		<h4 class="mb-3 font-semibold">Notes</h4>
+		<label class="block">
+			<span class="field-label">Description</span>
+			<textarea bind:value={values.description} placeholder="Additional details" rows="2" class="field"></textarea>
+		</label>
+		<label class="block">
+			<span class="field-label">Benefits</span>
+			<textarea bind:value={values.benefits} placeholder="What are the advantages?" rows="2" class="field"></textarea>
+		</label>
+		<label class="block">
+			<span class="field-label">Disadvantages</span>
+			<textarea bind:value={values.disadvantages} placeholder="What are the downsides?" rows="2" class="field"></textarea>
+		</label>
+	</div>
+
+	<div class="border-t border-line pt-5">
+		<h4 class="mb-3 font-semibold">Location</h4>
+		<LocationEditor location={values.location} onChange={(location) => (values.location = location)} />
+	</div>
+
+	<div class="space-y-3 border-t border-line pt-5">
+		<!-- Next to the button, so it is visible at the end of the long form -->
+		{#if shownError}<p role="alert" class="note note-bad">{shownError}</p>{/if}
+		<div class="flex flex-wrap gap-2">
+			<button type="button" on:click={handleSubmit} disabled={submitting} class="btn btn-primary">
+				{submitting ? 'Saving…' : submitLabel}
 			</button>
-		{/if}
+			{#if onCancel}
+				<button type="button" on:click={onCancel} disabled={submitting} class="btn btn-quiet">Cancel</button>
+			{/if}
+		</div>
 	</div>
 </div>

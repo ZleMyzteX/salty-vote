@@ -74,9 +74,10 @@
 		originLayer = L.marker([origin.latitude, origin.longitude], {
 			icon: L.divIcon({
 				className: '',
-				html: '<div style="font-size:22px;line-height:22px;filter:drop-shadow(0 1px 2px #000)">🏠</div>',
-				iconSize: [22, 22],
-				iconAnchor: [11, 11]
+				// Square, so it is not mistaken for a listing
+				html: '<div style="box-sizing:border-box;width:18px;height:18px;border-radius:4px;border:5px solid var(--color-ink);background:var(--color-canvas);box-shadow:0 0 0 2px var(--color-canvas)"></div>',
+				iconSize: [18, 18],
+				iconAnchor: [9, 9]
 			}),
 			title: origin.name,
 			keyboard: false
@@ -144,10 +145,10 @@
 		const size = (marker.badge ? 22 : 16) + (selected ? 8 : 0);
 		const dot = document.createElement('div');
 		dot.textContent = marker.badge ?? '';
-		dot.style.cssText = `box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${selected ? 13 : 11}px;color:#111827`;
+		dot.style.cssText = `box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${selected ? 13 : 11}px;color:var(--color-canvas)`;
 		dot.style.background = selected ? SELECTED_COLOUR : marker.colour;
-		dot.style.border = selected ? '3px solid #ffffff' : '1.5px solid #111827';
-		if (selected) dot.style.boxShadow = '0 0 0 2px #111827';
+		dot.style.border = selected ? '3px solid var(--color-ink)' : '1.5px solid var(--color-canvas)';
+		if (selected) dot.style.boxShadow = '0 0 0 2px var(--color-canvas)';
 		return L!.divIcon({
 			className: '',
 			html: dot,
@@ -167,7 +168,7 @@
 				[origin.latitude, origin.longitude],
 				[target.latitude, target.longitude]
 			],
-			{ color: '#60a5fa', weight: 2, dashArray: '6 6', interactive: false }
+			{ color: 'var(--color-canvas)', weight: 2, dashArray: '6 6', interactive: false }
 		).addTo(map);
 	}
 
@@ -189,12 +190,11 @@
 	// Labels come from users: built with textContent, never as HTML
 	function popupContent(marker: MapMarker): HTMLElement {
 		const root = document.createElement('div');
-		root.style.minWidth = '180px';
+		root.className = 'popup';
 		if (marker.popup.pictureUrl) {
 			const img = document.createElement('img');
 			img.src = marker.popup.pictureUrl;
 			img.alt = '';
-			img.style.cssText = 'width:100%;height:110px;object-fit:cover;border-radius:6px;margin-bottom:6px';
 			img.onerror = () => img.remove();
 			root.append(img);
 		}
@@ -222,6 +222,99 @@
 	bind:this={container}
 	role="region"
 	aria-label={ariaLabel}
-	class="w-full overflow-hidden rounded-xl border-2 border-gray-700"
+	class="listing-map isolate w-full overflow-hidden rounded-xl border border-line"
 	style="height: {height}; min-height: 240px;"
 ></div>
+
+<style>
+	/* Leaflet brings its own white boxes and blue links; these selectors have to outweigh its stylesheet */
+	.listing-map:global(.leaflet-container) {
+		background: var(--color-raised);
+		font: inherit;
+		font-size: 0.875rem;
+	}
+	.listing-map :global(a.leaflet-control-zoom-in),
+	.listing-map :global(a.leaflet-control-zoom-out),
+	.listing-map :global(.leaflet-popup-content-wrapper),
+	.listing-map :global(.leaflet-popup-tip),
+	.listing-map :global(.leaflet-tooltip) {
+		border-color: var(--color-line-strong);
+		background: var(--color-surface);
+		color: var(--color-ink);
+	}
+	.listing-map :global(.leaflet-popup-content-wrapper),
+	.listing-map :global(.leaflet-tooltip) {
+		border: 1px solid var(--color-line-strong);
+		border-radius: 0.75rem;
+	}
+	.listing-map :global(.leaflet-tooltip) {
+		border-radius: 0.5rem;
+		font-size: 0.75rem;
+	}
+	.listing-map :global(.leaflet-tooltip-left::before) {
+		border-left-color: var(--color-line-strong);
+	}
+	.listing-map :global(.leaflet-tooltip-right::before) {
+		border-right-color: var(--color-line-strong);
+	}
+	.listing-map :global(.leaflet-popup-content) {
+		margin: 0.75rem;
+		font-size: 0.875rem;
+		line-height: 1.5;
+	}
+	.listing-map :global(.leaflet-popup-close-button) {
+		z-index: 1;
+		top: 0.25rem;
+		right: 0.25rem;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 9999px;
+		background: var(--color-surface);
+		color: var(--color-ink);
+		line-height: 2rem;
+	}
+	.listing-map :global(.popup) {
+		min-width: 11rem;
+		color: var(--color-muted);
+	}
+	.listing-map :global(.popup img) {
+		width: 100%;
+		height: 7rem;
+		margin-bottom: 0.5rem;
+		border-radius: 0.5rem;
+		object-fit: cover;
+	}
+	.listing-map :global(.popup strong) {
+		display: block;
+		padding-right: 1.5rem;
+		color: var(--color-ink);
+		font-family: var(--font-display);
+		font-size: 1rem;
+		line-height: 1.25;
+	}
+	.listing-map :global(.popup img + strong) {
+		padding-right: 0;
+	}
+	.listing-map :global(.popup a) {
+		display: inline-block;
+		padding-top: 0.5rem;
+		color: var(--color-accent);
+		font-weight: 500;
+	}
+	.listing-map :global(.leaflet-control-attribution) {
+		background: var(--color-surface);
+		color: var(--color-muted);
+		font-size: 0.75rem;
+	}
+	.listing-map :global(.leaflet-control-attribution a) {
+		color: var(--color-ink);
+	}
+	@media (pointer: coarse) {
+		.listing-map :global(.leaflet-bar a.leaflet-control-zoom-in),
+		.listing-map :global(.leaflet-bar a.leaflet-control-zoom-out) {
+			width: 2.75rem;
+			height: 2.75rem;
+			line-height: 2.75rem;
+		}
+	}
+</style>

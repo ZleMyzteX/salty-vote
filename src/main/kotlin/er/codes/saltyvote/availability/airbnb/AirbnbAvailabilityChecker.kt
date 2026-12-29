@@ -3,11 +3,13 @@ package er.codes.saltyvote.availability.airbnb
 import er.codes.saltyvote.availability.AvailabilityChecker
 import er.codes.saltyvote.availability.AvailabilityStatus
 import er.codes.saltyvote.availability.CheckResult
+import er.codes.saltyvote.availability.StayPrice
 import er.codes.saltyvote.scrape.scrapers.AirbnbListingParser
 import er.codes.saltyvote.scrape.scrapers.AirbnbPage
 import er.codes.saltyvote.scrape.scrapers.AirbnbPageClient
 import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
 import er.codes.saltyvote.scrape.scrapers.StayDates
+import er.codes.saltyvote.scrape.scrapers.StayGuests
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.time.Clock
@@ -17,14 +19,17 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 /**
- * Checks Airbnb listings: links with dates against the calendar, others only for existence.
- * Sends one request per check, at most two, and never retries.
+ * Checks Airbnb listings: links with dates against the booking box and, unless that says yes, the calendar. Links
+ * without dates are only checked for existence.
+ * Sends one request per check if the stay can be booked, at most three, and never retries.
  */
 @Component
 class AirbnbAvailabilityChecker(
     private val pageClient: AirbnbPageClient,
+    private val priceClient: AirbnbPriceClient,
     private val calendarClient: AirbnbCalendarClient,
     private val clock: Clock = Clock.systemUTC(),
 ) : AvailabilityChecker {
@@ -42,7 +47,14 @@ class AirbnbAvailabilityChecker(
         val listingUrl = AirbnbUrl.toListingUrl(link) ?: return null
         val dates = AirbnbUrl.stayDates(link) ?: return listingUrl
         if (dates.checkIn < today) return null
-        return "$listingUrl?check_in=${dates.checkIn}&check_out=${dates.checkOut}"
+        // The price depends on the guests
+        val guests =
+            AirbnbUrl.guests(link)?.let {
+                listOf("adults" to it.adults, "children" to it.children, "infants" to it.infants, "pets" to it.pets)
+                    .filter { (_, count) -> count > 0 }
+                    .joinToString("") { (name, count) -> "&$name=$count" }
+            }
+        return "$listingUrl?check_in=${dates.checkIn}&check_out=${dates.checkOut}${guests.orEmpty()}"
     }
 
     override fun hasDates(target: String): Boolean = AirbnbUrl.stayDates(target) != null
@@ -62,13 +74,16 @@ class AirbnbAvailabilityChecker(
                 -> unreachable(target, "stay is too long")
                 roomId == null -> checkShareLink(target, dates)
                 dates == null -> checkPage(pageClient.fetch(target))
-                else -> checkCalendar(roomId, dates) { pageClient.fetch("https://www.airbnb.com/rooms/$roomId") }
+                else ->
+                    checkStay(roomId, dates, AirbnbUrl.guests(target)) {
+                        pageClient.fetch("https://www.airbnb.com/rooms/$roomId")
+                    }
             }
         } catch (e: Exception) {
             unreachable(target, "${e.javaClass.simpleName}: ${e.message}")
         }
 
-    /** Only the page behind a share link tells which listing it is, and maybe the dates */
+    /** Only the page behind a share link tells which listing it is, and maybe the dates and guests */
     private fun checkShareLink(
         target: String,
         targetDates: StayDates?,
@@ -79,7 +94,56 @@ class AirbnbAvailabilityChecker(
         if (dates == null || page.status != 200 || !AirbnbUrl.isAirbnb(page.url)) return checkPage(page)
 
         val roomId = AirbnbUrl.roomId(page.url) ?: return unreachable(page.url, "share link leads to no room")
-        return checkCalendar(roomId, dates) { page }
+        val guests = AirbnbUrl.guests(target) ?: AirbnbUrl.guests(page.url)
+        return checkStay(roomId, dates, guests) { page }
+    }
+
+    /**
+     * Only a clear yes of the booking box counts. Its no does not reliably tell why, and it can also be about the
+     * guests, so everything else is left to the calendar.
+     *
+     * @param listingPage the page that tells whether the listing still exists; only called if needed
+     */
+    private fun checkStay(
+        roomId: String,
+        dates: StayDates,
+        guests: StayGuests?,
+        listingPage: () -> AirbnbPage,
+    ): CheckResult {
+        val result =
+            try {
+                priceClient.fetch(roomId, dates, guests)
+            } catch (e: Exception) {
+                // The price is an extra: without it, the calendar can still answer
+                log.warn {
+                    "No answer to the price query for Airbnb room $roomId: ${e.javaClass.simpleName}: ${e.message}"
+                }
+                null
+            }
+        return when (result) {
+            is AirbnbPriceResult.Bookable -> {
+                val nights = ChronoUnit.DAYS.between(dates.checkIn, dates.checkOut).toInt()
+                val price = result.total?.let { StayPrice(it, guests?.count, nights) }
+                CheckResult.Checked(AvailabilityStatus.FREE, price = price)
+            }
+
+            // The calendar would be denied as well
+            AirbnbPriceResult.PermissionDenied -> {
+                checkDenied(listingPage())
+            }
+
+            is AirbnbPriceResult.Failed -> {
+                // After a block, no further request may follow
+                blocked(result.page) ?: run {
+                    log.warn { "Unexpected price answer for Airbnb room $roomId, status ${result.page.status}" }
+                    checkCalendar(roomId, dates, listingPage)
+                }
+            }
+
+            AirbnbPriceResult.NotBookable, AirbnbPriceResult.Off, null -> {
+                checkCalendar(roomId, dates, listingPage)
+            }
+        }
     }
 
     /**
@@ -101,8 +165,7 @@ class AirbnbAvailabilityChecker(
             }
 
             AirbnbCalendarResult.PermissionDenied -> {
-                val page = listingPage()
-                refusedOrGone(page) ?: unreachable(page.url, "calendar denied, but page has status ${page.status}")
+                checkDenied(listingPage())
             }
 
             // Already logged, once
@@ -115,6 +178,10 @@ class AirbnbAvailabilityChecker(
                     ?: unreachable("room $roomId", "unexpected calendar answer, status ${result.page.status}")
             }
         }
+
+    /** Whether the listing is gone, after Airbnb denied a query about it */
+    private fun checkDenied(page: AirbnbPage): CheckResult =
+        refusedOrGone(page) ?: unreachable(page.url, "query denied, but page has status ${page.status}")
 
     private fun checkPage(page: AirbnbPage): CheckResult =
         refusedOrGone(page)

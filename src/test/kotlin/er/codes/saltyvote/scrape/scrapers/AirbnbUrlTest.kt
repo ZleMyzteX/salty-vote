@@ -1,6 +1,7 @@
 package er.codes.saltyvote.scrape.scrapers
 
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDate
 import kotlin.test.Test
@@ -92,6 +93,46 @@ class AirbnbUrlTest {
     )
     fun `anything but a valid pair counts as no dates`(url: String) {
         assertNull(AirbnbUrl.stayDates(url))
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "adults=2, 2, 0, 0, 0",
+        "s=76&pets=1&infants=3&children=2&adults=4&guests=9, 4, 2, 3, 1",
+        "adults=%32&children=0, 2, 0, 0, 0",
+        "adults=50&children=51&infants=-1&pets=1.5, 50, 0, 0, 0",
+        "adults=2&children=&infants&pets=x, 2, 0, 0, 0",
+        "adults=2&children=99999999999999999999, 2, 0, 0, 0",
+    )
+    fun `reads the guests and ignores invalid values`(
+        query: String,
+        adults: Int,
+        children: Int,
+        infants: Int,
+        pets: Int,
+    ) {
+        val guests = AirbnbUrl.guests("https://www.airbnb.de/rooms/123?$query")
+
+        assertEquals(StayGuests(adults, children, infants, pets), guests)
+        assertEquals(adults + children, guests?.count)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "https://www.airbnb.com/rooms/123",
+            "https://www.airbnb.com/rooms/123?guests=4",
+            "https://www.airbnb.com/rooms/123?children=2&pets=1",
+            "https://www.airbnb.com/rooms/123?adults=0&children=2",
+            "https://www.airbnb.com/rooms/123?adults=51",
+            "https://www.airbnb.com/rooms/123?adults=%2B2",
+            "https://www.airbnb.com/rooms/123?adults",
+            "https://airbnb.evil.com/rooms/123?adults=2",
+            "not a url",
+        ],
+    )
+    fun `without a valid number of adults the guests are unknown`(url: String) {
+        assertNull(AirbnbUrl.guests(url))
     }
 
     @Test

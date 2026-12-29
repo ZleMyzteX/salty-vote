@@ -9,7 +9,8 @@
 	const prefer = (a: number, b: number) => analysis.preferences.get(a)?.get(b) ?? 0;
 </script>
 
-<div class="overflow-x-auto">
+<!-- relative: otherwise the hidden texts for screen readers widen the page instead of scrolling along -->
+<div class="relative overflow-x-auto">
 	<table class="w-full text-sm">
 		<caption class="sr-only">Head-to-head results of every option against every other</caption>
 		<thead>

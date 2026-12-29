@@ -509,6 +509,25 @@ class ListingCheckServiceTest : VoteTestSupport() {
     }
 
     @Test
+    fun `a block reported by others pauses job and instant check, also after a restart`() {
+        val due = optionWithRow(link(1), status = AvailabilityStatus.FREE, checked = start - 20.hours)
+        val app = App()
+
+        val end = app.job.reportBlock("stub", CheckResult.Blocked("status 429", retryAfter = 30.hours))
+        assertEquals(start + 30.hours, end)
+        // A shorter pause does not replace a longer one
+        assertEquals(end, app.job.reportBlock("stub", CheckResult.Blocked("status 429", retryAfter = null)))
+
+        assertEquals(end, next(due))
+        assertEquals("FREE", row(due)!!.status)
+        listOf(app, App()).forEach {
+            it.job.checkNext(end - 1.minutes)
+            assertNotNow(it.check(link(2)))
+        }
+        assertTrue(checker.calls.isEmpty())
+    }
+
+    @Test
     fun `a block without a row is stored as soon as there is one`() {
         block()
         val app = App()

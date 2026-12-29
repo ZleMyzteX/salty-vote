@@ -8,6 +8,9 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.time.Duration
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -89,6 +92,12 @@ class AirbnbPageClient(
     }
 }
 
+/** @property retryAfter how long Airbnb wants to be left alone, null if it does not say */
+data class AirbnbBlock(
+    val detail: String,
+    val retryAfter: Duration?,
+)
+
 /**
  * An answer of Airbnb.
  *
@@ -107,5 +116,35 @@ class AirbnbPage(
 
     fun header(name: String): String? = response.header(name)
 
+    /** Set if Airbnb refused the request and wants to be left alone, null for every other answer */
+    fun block(now: Instant): AirbnbBlock? {
+        // The status of another website says nothing about Airbnb
+        if (status !in BLOCK_STATUSES || !AirbnbUrl.isAirbnb(url)) return null
+        return AirbnbBlock("status $status", header("Retry-After")?.let { parseRetryAfter(it, now) })
+    }
+
+    /** The header contains either seconds or an HTTP date */
+    private fun parseRetryAfter(
+        value: String,
+        now: Instant,
+    ): Duration? {
+        val pause =
+            if (SECONDS.matches(value.trim())) {
+                Duration.ofSeconds(value.trim().toLong())
+            } else {
+                runCatching { ZonedDateTime.parse(value.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant() }
+                    .getOrNull()
+                    ?.let { Duration.between(now, it) }
+            }
+        return pause?.takeIf { it.isPositive }
+    }
+
     private fun readable(): Connection.Response = bodyError?.let { throw it } ?: response
+
+    private companion object {
+        val BLOCK_STATUSES = setOf(403, 429, 503)
+
+        // Limited so that adding the pause to the current time cannot overflow
+        val SECONDS = Regex("""\d{1,9}""")
+    }
 }

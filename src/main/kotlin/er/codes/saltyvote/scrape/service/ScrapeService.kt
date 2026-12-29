@@ -2,6 +2,7 @@ package er.codes.saltyvote.scrape.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import er.codes.saltyvote.availability.AvailabilityCheckService
+import er.codes.saltyvote.availability.CheckResult
 import er.codes.saltyvote.jooq.tables.daos.LocalPictureStoreDao
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionExternalDataDao
 import er.codes.saltyvote.jooq.tables.pojos.LocalPictureStore
@@ -11,6 +12,7 @@ import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.model.ScrapeResult
 import er.codes.saltyvote.scrape.scrapers.ScraperStrategy
+import er.codes.saltyvote.scrape.scrapers.WebsiteBlockedException
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jooq.JSONB
 import org.springframework.stereotype.Service
@@ -47,7 +49,15 @@ class ScrapeService(
 
         log.info { "Using ${scraper.javaClass.simpleName} for ${target.targetUrl}" }
 
-        val data = scraper.scrape(target)
+        val data =
+            try {
+                scraper.scrape(target)
+            } catch (e: WebsiteBlockedException) {
+                val site = scraper.site ?: return ScrapeResult.failure(e.message)
+                // Counts for the availability check too: the website does not care which request it was
+                val blocked = CheckResult.Blocked(e.detail, e.retryAfter)
+                return ScrapeResult.postponed(availabilityCheckService.reportBlock(site, blocked))
+            }
 
         if (data == null) {
             log.warn { "Scraper failed to extract data for target url ${target.targetUrl}" }

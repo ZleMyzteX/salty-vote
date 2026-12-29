@@ -9,6 +9,12 @@ import er.codes.saltyvote.scrape.model.ScrapeDataEvent
  */
 interface ScraperStrategy {
     /**
+     * The id under which the availability check knows the website, null if it does not.
+     * While that check is paused after a block, listings of the website are not scraped either.
+     */
+    val site: String? get() = null
+
+    /**
      * Scrapes property data from the given URL.
      * @return ScrapedData containing the extracted information, or null if scraping failed
      */

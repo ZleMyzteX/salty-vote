@@ -35,7 +35,7 @@ class AirbnbAvailabilityChecker(
 ) : AvailabilityChecker {
     private val log = KotlinLogging.logger { }
 
-    override val site = "airbnb"
+    override val site = AirbnbUrl.SITE
 
     // The site is supported, so users should know when there is no current answer
     override val showUnreachable = true

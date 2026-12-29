@@ -336,6 +336,9 @@ class VoteManagementService(
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option has no link")
 
         val result = scrapeService.scrape(ScrapeDataEvent(link, optionId))
+        if (result.postponedUntil != null) {
+            throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, result.error)
+        }
         if (!result.success) {
             throw ResponseStatusException(HttpStatus.BAD_GATEWAY, result.error)
         }

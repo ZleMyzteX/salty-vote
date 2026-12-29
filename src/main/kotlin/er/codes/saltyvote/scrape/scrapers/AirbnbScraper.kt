@@ -14,6 +14,8 @@ class AirbnbScraper(
 ) : ScraperStrategy {
     private val log = KotlinLogging.logger { }
 
+    override val site = AirbnbUrl.SITE
+
     override fun canHandle(url: String): Boolean = AirbnbUrl.isAirbnb(url)
 
     override fun scrape(event: ScrapeDataEvent): ScrapedData? {

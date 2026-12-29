@@ -25,6 +25,9 @@ data class StayGuests(
  * Recognises Airbnb links of every country domain (airbnb.com, airbnb.co.uk, airbnb.com.au, airbnb.de, ...).
  */
 object AirbnbUrl {
+    /** The id of the website in the availability check */
+    const val SITE = "airbnb"
+
     private val HOST = Regex("""(?:[a-z0-9-]+\.)?airbnb\.(?:com|cat|[a-z]{2}|com?\.[a-z]{2})""")
     private val ROOM_PATH = Regex("""/(?:[a-z-]+/)?rooms/(?:plus/|luxury/)?(\d+)/?""")
 

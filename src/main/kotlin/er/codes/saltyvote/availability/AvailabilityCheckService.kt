@@ -153,6 +153,19 @@ class AvailabilityCheckService(
     }
 
     /**
+     * Until when a site must be left alone after a block, for everything else that sends requests to it. Applies even
+     * if the check is switched off: the block is the website's, not the feature's.
+     *
+     * @return null if there is no pause
+     */
+    fun pausedUntil(site: String): Instant? =
+        lock.withLock {
+            // Scrapes are retried right after a restart, before the first run of the job
+            if (!restored) restoreAfterRestart(dsl.selectFrom(VOTE_OPTION_AVAILABILITY).fetch())
+            pauses[site]?.until?.takeIf { it > clock.instant() }
+        }
+
+    /**
      * Checks the target now if the site allows it. Never waits for another check, but tells the caller to do so.
      *
      * @param maxLockWait how long to wait for a transaction of another check; without success the check is refused

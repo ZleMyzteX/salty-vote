@@ -493,6 +493,22 @@ class ListingCheckServiceTest : VoteTestSupport() {
     }
 
     @Test
+    fun `others can ask for the pause, also right after a restart`() {
+        optionWithRow(link(1))
+        val app = App()
+        assertNull(app.job.pausedUntil("stub"))
+        block()
+        app.check(link(1))
+
+        listOf(app, App(), App { enabled = false }).forEach {
+            assertEquals(start + 24.hours, it.job.pausedUntil("stub"))
+            assertNull(it.job.pausedUntil("other"))
+        }
+        clock.advance(24.hours)
+        assertNull(app.job.pausedUntil("stub"))
+    }
+
+    @Test
     fun `a block without a row is stored as soon as there is one`() {
         block()
         val app = App()

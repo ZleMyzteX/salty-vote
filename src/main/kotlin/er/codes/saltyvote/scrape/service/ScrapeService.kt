@@ -1,6 +1,7 @@
 package er.codes.saltyvote.scrape.service
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import er.codes.saltyvote.availability.AvailabilityCheckService
 import er.codes.saltyvote.jooq.tables.daos.LocalPictureStoreDao
 import er.codes.saltyvote.jooq.tables.daos.VoteOptionExternalDataDao
 import er.codes.saltyvote.jooq.tables.pojos.LocalPictureStore
@@ -22,9 +23,14 @@ class ScrapeService(
     private val pictureStoreDao: LocalPictureStoreDao,
     private val scrapers: List<ScraperStrategy>,
     private val locationService: LocationService,
+    private val availabilityCheckService: AvailabilityCheckService,
 ) {
     private val log = KotlinLogging.logger { }
 
+    /**
+     * Requests the listing's page, unless the website is paused after a block. Every scrape goes through here, whether
+     * it was caused by saving, a retry or a manual refresh. Must not be called within a transaction.
+     */
     fun scrape(target: ScrapeDataEvent): ScrapeResult {
         // Select the appropriate scraper based on URL
         val scraper = scrapers.firstOrNull { it.canHandle(target.targetUrl) }
@@ -32,6 +38,11 @@ class ScrapeService(
         if (scraper == null) {
             log.warn { "No scraper found for target url ${target.targetUrl}" }
             return ScrapeResult.failure("No scraper available for this URL")
+        }
+
+        scraper.site?.let(availabilityCheckService::pausedUntil)?.let { until ->
+            log.info { "Not scraping ${target.targetUrl} before $until, ${scraper.site} is paused" }
+            return ScrapeResult.postponed(until)
         }
 
         log.info { "Using ${scraper.javaClass.simpleName} for ${target.targetUrl}" }

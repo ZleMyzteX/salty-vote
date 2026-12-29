@@ -6,16 +6,20 @@
 	const bands = Object.keys(DRIVE_BAND_COLOURS) as DriveBand[];
 </script>
 
-<div class="mt-2 flex flex-wrap gap-3 text-xs text-gray-400">
-	<span>🏠 {originName}</span>
+<div class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
+	<!-- Looks like the origin marker of ListingMap -->
+	<span class="flex items-center gap-1.5">
+		<span class="size-3 rounded-[3px] border-3 border-ink"></span>
+		{originName}
+	</span>
 	{#each bands as band}
-		<span class="flex items-center gap-1">
-			<span class="inline-block h-3 w-3 rounded-full" style="background: {DRIVE_BAND_COLOURS[band]}"></span>
+		<span class="flex items-center gap-1.5">
+			<span class="size-3 rounded-full" style="background: {DRIVE_BAND_COLOURS[band]}"></span>
 			{DRIVE_BAND_LABELS[band]}
 		</span>
 	{/each}
-	<span class="flex items-center gap-1">
-		<span class="inline-block h-3 w-3 rounded-full border-2 border-white" style="background: {SELECTED_COLOUR}"></span>
+	<span class="flex items-center gap-1.5">
+		<span class="size-3 rounded-full border-2 border-ink" style="background: {SELECTED_COLOUR}"></span>
 		Selected
 	</span>
 </div>

@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteCollaboratorApi, getUserApi, handleApiError } from '$lib/apiHelpers';
-	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
-	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
-	import DatesMismatchChip from '$lib/DatesMismatchChip.svelte';
+	import ListingCard from '$lib/listing/ListingCard.svelte';
+	import { listingPictures } from '$lib/listing/listing';
+	import Icon from '$lib/ui/Icon.svelte';
+	import PageHeader from '$lib/ui/PageHeader.svelte';
+	import StateMessage from '$lib/ui/StateMessage.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { dateToIso, formatDateRange, isoToDate, toStayDates, vacationDatesError } from '$lib/listingDates';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
-	import TravelChip from '$lib/map/TravelChip.svelte';
 	import { DESKTOP_QUERY, routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
 	import { compareByDistance } from '$lib/map/travel';
 	import type { TravelOriginDto, VoteWithEnrichedAirbnbOptionsDto, CollaboratorDto, UserDto } from '../../../generated/models';
@@ -81,6 +81,7 @@
 			? [...vote.options].sort(compareByDistance)
 			: vote.options
 		: [];
+	$: gallery = listingPictures(displayedOptions);
 
 	function selectOption(optionId: number) {
 		selectedOptionId = optionId;
@@ -375,262 +376,187 @@
 		}, 2000);
 	}
 
-	function goToResults() {
-		goto(`/votes/${voteId}/results`);
-	}
-
-	function handleBack() {
-		goto('/');
-	}
-
 	// Filter out users who are already collaborators
 	$: availableUsers = allUsers.filter(
 		user => !collaborators.some(c => c.userId === user.id)
 	);
 </script>
 
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 py-8">
-	<div class="mx-auto max-w-6xl px-4">
-		{#if loading}
-			<div class="flex items-center justify-center py-20">
-				<div class="text-center">
-					<svg
-						class="mx-auto h-12 w-12 animate-spin text-blue-500"
-						xmlns="http://www.w3.org/2000/svg"
-						fill="none"
-						viewBox="0 0 24 24"
-					>
-						<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-						<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-					</svg>
-					<p class="mt-4 text-gray-300">Loading vote...</p>
-				</div>
-			</div>
-		{:else if error}
-			<div class="rounded-2xl border-2 border-red-800 bg-red-900/30 p-8 text-center backdrop-blur-sm">
-				<div class="mb-3 text-4xl">⚠️</div>
-				<p class="mb-4 text-lg font-semibold text-red-400">{error}</p>
-				<button
-					on:click={handleBack}
-					class="rounded-xl bg-gray-700 px-6 py-2 font-semibold text-white transition-all hover:bg-gray-600"
-				>
-					Go Back
-				</button>
-			</div>
-		{:else if vote}
-			<!-- Header -->
-			<div class="mb-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-0">
-				<div class="min-w-0 sm:flex-1">
-					<div class="flex items-center gap-3">
-						<h1 class="bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-3xl font-extrabold text-transparent">{vote.title}</h1>
-						{#if vote.done}
-							<span class="flex items-center gap-1 rounded-full bg-green-900/40 px-3 py-1 text-sm font-bold text-green-400 shadow-lg">
-								<svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-									<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-								</svg>
-								Completed
-							</span>
-						{:else}
-							<span class="flex items-center gap-1 rounded-full bg-blue-900/40 px-3 py-1 text-sm font-bold text-blue-400 shadow-lg">
-								<svg class="h-4 w-4 animate-pulse" fill="currentColor" viewBox="0 0 20 20">
-									<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd" />
-								</svg>
-								Active
-							</span>
-						{/if}
-					</div>
-					{#if editingDescription}
-						<div class="mt-3 mr-4 rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
-							{#if descriptionError}
-								<div class="mb-3 rounded-lg border border-red-800 bg-red-900/20 p-2 text-sm text-red-400">
-									{descriptionError}
-								</div>
-							{/if}
-							<label for="description" class="mb-2 block text-sm font-semibold text-gray-300">
-								Description (optional)
-							</label>
-							<textarea
-								id="description"
-								bind:value={descriptionDraft}
-								placeholder="Add more details about this vote..."
-								disabled={updatingDescription}
-								rows="3"
-								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-							></textarea>
-							<div class="mt-3 flex gap-2">
-								<button
-									on:click={handleUpdateDescription}
-									disabled={updatingDescription}
-									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
-								>
-									{updatingDescription ? 'Saving...' : 'Save'}
-								</button>
-								<button
-									on:click={cancelEditDescription}
-									disabled={updatingDescription}
-									class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
-								>
-									Cancel
-								</button>
-							</div>
-						</div>
-					{:else}
-						{#if vote.description}
-							<p class="mt-2 text-gray-300">{vote.description}</p>
-						{/if}
-						{#if vote.isCreator}
-							<button on:click={startEditDescription} class="mt-1 text-sm text-blue-400 hover:text-blue-300">
-								{vote.description ? '✏️ Edit description' : '+ Add description'}
+<div class="page">
+	{#if loading}
+		<StateMessage kind="loading" title="Loading vote…" />
+	{:else if error}
+		<StateMessage kind="error" title="The vote could not be loaded" text={error}>
+			<a href="/" class="btn btn-secondary">All votes</a>
+		</StateMessage>
+	{:else if vote}
+		<PageHeader
+			title={vote.title}
+			subtitle={editingDescription ? '' : vote.description}
+			back={{ href: '/', label: 'All votes' }}
+		>
+			{#snippet meta()}
+				{#if vote?.done}
+					<span class="badge"><Icon name="check" class="size-3.5" /> Finished</span>
+				{:else}
+					<span class="badge badge-good">Open</span>
+				{/if}
+				<span class="badge">{vote?.voteType === 'RANKING' ? 'Ranking' : 'Simple vote'}</span>
+				{#if vote?.allowMultiVote}<span class="badge">Multiple votes allowed</span>{/if}
+				{#if vote?.allowAnonymousVote}<span class="badge">Anonymous voting</span>{/if}
+				{#if vacationDates}
+					<span class="inline-flex items-center gap-1.5">
+						<Icon name="calendar" />
+						<span class="sr-only">Vacation dates:</span>
+						{formatDateRange(vacationDates)}
+					</span>
+				{/if}
+			{/snippet}
+			{#snippet actions()}
+				{#if vote?.isCreator}
+					{#if vote.voteType === 'RANKING'}
+						<a href="/votes/{voteId}/analysis" class="btn btn-secondary">Analysis</a>
+					{/if}
+					<a href="/votes/{voteId}/results" class="btn btn-secondary">Results</a>
+				{/if}
+				<a href="/vote/{voteId}" class="btn btn-primary max-sm:flex-1">Vote</a>
+			{/snippet}
+		</PageHeader>
+
+		{#if vote.isCreator}
+			<div class="-mt-3 mb-6 space-y-3 sm:-mt-5">
+				{#if !editingDescription || !editingVacationDates}
+					<div class="-ml-3 flex flex-wrap">
+						{#if !editingDescription}
+							<button type="button" on:click={startEditDescription} class="btn btn-quiet px-3">
+								<Icon name={vote.description ? 'edit' : 'plus'} />
+								{vote.description ? 'Edit description' : 'Add description'}
 							</button>
 						{/if}
-					{/if}
-					{#if editingVacationDates}
-						<div class="mt-3 mr-4 rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
-							{#if vacationDatesSaveError}
-								<div class="mb-3 rounded-lg border border-red-800 bg-red-900/20 p-2 text-sm text-red-400">
-									{vacationDatesSaveError}
-								</div>
-							{/if}
-							<fieldset class="min-w-0">
-								<legend class="mb-2 block text-sm font-semibold text-gray-300">Vacation dates (optional)</legend>
-								<div class="grid gap-4 sm:grid-cols-2">
-									<div>
-										<label for="vacationStart" class="mb-1 block text-xs text-gray-400">From</label>
-										<input
-											id="vacationStart"
-											type="date"
-											bind:value={vacationStartDraft}
-											disabled={updatingVacationDates}
-											class="w-full min-w-0 rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-									<div>
-										<label for="vacationEnd" class="mb-1 block text-xs text-gray-400">To</label>
-										<input
-											id="vacationEnd"
-											type="date"
-											bind:value={vacationEndDraft}
-											disabled={updatingVacationDates}
-											class="w-full min-w-0 rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-								</div>
-							</fieldset>
+						{#if !editingVacationDates}
+							<button type="button" on:click={startEditVacationDates} class="btn btn-quiet px-3">
+								<Icon name="calendar" />
+								{vacationDates ? 'Edit vacation dates' : 'Add vacation dates'}
+							</button>
+						{/if}
+					</div>
+				{/if}
+
+				{#if editingDescription}
+					<div class="card max-w-2xl p-4 sm:p-5">
+						{#if descriptionError}<p role="alert" class="note note-bad mb-3">{descriptionError}</p>{/if}
+						<label for="description" class="field-label">Description (optional)</label>
+						<textarea
+							id="description"
+							bind:value={descriptionDraft}
+							placeholder="Add more details about this vote"
+							disabled={updatingDescription}
+							rows="3"
+							class="field"
+						></textarea>
+						<div class="mt-3 flex gap-2">
+							<button type="button" on:click={handleUpdateDescription} disabled={updatingDescription} class="btn btn-secondary">
+								{updatingDescription ? 'Saving…' : 'Save description'}
+							</button>
+							<button type="button" on:click={cancelEditDescription} disabled={updatingDescription} class="btn btn-quiet">
+								Cancel
+							</button>
+						</div>
+					</div>
+				{/if}
+
+				{#if editingVacationDates}
+					<div class="card max-w-2xl p-4 sm:p-5">
+						{#if vacationDatesSaveError}<p role="alert" class="note note-bad mb-3">{vacationDatesSaveError}</p>{/if}
+						<fieldset class="min-w-0">
+							<legend class="mb-3 text-sm font-semibold">Vacation dates (optional)</legend>
+							<div class="grid gap-4 sm:grid-cols-2">
+								<label class="block min-w-0">
+									<span class="field-label">From</span>
+									<input type="date" bind:value={vacationStartDraft} disabled={updatingVacationDates} class="field" />
+								</label>
+								<label class="block min-w-0">
+									<span class="field-label">To</span>
+									<input type="date" bind:value={vacationEndDraft} disabled={updatingVacationDates} class="field" />
+								</label>
+							</div>
+						</fieldset>
+						<div class="mt-3 flex flex-wrap gap-2">
+							<button type="button" on:click={handleUpdateVacationDates} disabled={updatingVacationDates} class="btn btn-secondary">
+								{updatingVacationDates ? 'Saving…' : 'Save dates'}
+							</button>
+							<button type="button" on:click={cancelEditVacationDates} disabled={updatingVacationDates} class="btn btn-quiet">
+								Cancel
+							</button>
 							{#if vacationStartDraft || vacationEndDraft}
-								<button
-									type="button"
-									on:click={clearVacationDatesDraft}
-									disabled={updatingVacationDates}
-									class="mt-2 text-sm text-blue-400 hover:text-blue-300 disabled:opacity-50"
-								>
+								<button type="button" on:click={clearVacationDatesDraft} disabled={updatingVacationDates} class="btn btn-quiet sm:ml-auto">
 									Clear dates
 								</button>
 							{/if}
-							<div class="mt-3 flex gap-2">
-								<button
-									on:click={handleUpdateVacationDates}
-									disabled={updatingVacationDates}
-									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
-								>
-									{updatingVacationDates ? 'Saving...' : 'Save'}
-								</button>
-								<button
-									on:click={cancelEditVacationDates}
-									disabled={updatingVacationDates}
-									class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
-								>
-									Cancel
-								</button>
-							</div>
 						</div>
-					{:else}
-						{#if vacationDates}
-							<p class="mt-2 text-gray-300">🗓️ Vacation dates: {formatDateRange(vacationDates)}</p>
-						{/if}
-						{#if vote.isCreator}
-							<button on:click={startEditVacationDates} class="mt-1 block text-left text-sm text-blue-400 hover:text-blue-300">
-								{vacationDates ? '✏️ Edit vacation dates' : '+ Add vacation dates'}
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+			<div class="min-w-0 space-y-8">
+				<section aria-labelledby="options-title">
+					<div class="flex items-center gap-1">
+						<h2 id="options-title" class="section-title mr-auto">
+							Options <span class="font-normal text-muted tabular-nums">{vote.options.length}</span>
+						</h2>
+						<button type="button" on:click={loadVoteData} class="btn btn-quiet btn-icon" aria-label="Reload vote" title="Reload vote">
+							<Icon name="refresh" />
+						</button>
+						{#if vote.canAddOptions && !showAddOption}
+							<button
+								type="button"
+								on:click={() => {
+									showAddOption = true;
+									optionError = '';
+								}}
+								class="btn btn-secondary"
+							>
+								<Icon name="plus" /> Add option
 							</button>
 						{/if}
-					{/if}
-					<div class="mt-3 flex flex-wrap gap-2 text-sm">
-						<span class="rounded-lg bg-gray-700/50 px-3 py-1.5 font-medium text-gray-300">
-							{vote.voteType === 'RANKING' ? '📊 Ranking Vote' : '✅ Simple Vote'}
-						</span>
-						{#if vote.allowMultiVote}
-							<span class="rounded-lg bg-gray-700/50 px-3 py-1.5 font-medium text-gray-300">Multiple votes allowed</span>
-						{/if}
-						{#if vote.allowAnonymousVote}
-							<span class="rounded-lg bg-gray-700/50 px-3 py-1.5 font-medium text-gray-300">Anonymous voting</span>
-						{/if}
 					</div>
-				</div>
-				<div class="flex gap-2">
-					<button
-						on:click={loadVoteData}
-						disabled={loading}
-						class="rounded-xl border-2 border-blue-600 bg-blue-600/20 px-4 py-2 text-sm font-semibold text-blue-300 backdrop-blur-sm transition-all duration-300 hover:bg-blue-600/30 disabled:opacity-50"
-						title="Reload vote data"
-					>
-						{loading ? '↻ Reloading...' : '↻ Reload'}
-					</button>
-					<button
-						on:click={handleBack}
-						class="rounded-xl border-2 border-gray-600 bg-gray-800/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-700/50"
-					>
-						← Back
-					</button>
-				</div>
-			</div>
+					{#if vote.communityVote}
+						<p class="mt-1 text-sm text-muted">Community vote: everyone can add entries and edit their own.</p>
+					{/if}
+					{#if vote.options.length > 1}
+						<label class="mt-1 inline-flex min-h-11 items-center gap-2.5 text-sm text-muted">
+							<input type="checkbox" bind:checked={sortByDistance} class="checkbox" />
+							Sort by distance from {originName}
+						</label>
+					{/if}
 
-			<div class="grid gap-6 lg:grid-cols-3">
-				<!-- Main Content -->
-				<div class="lg:col-span-2 space-y-6">
-					<!-- Options -->
-					<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
-						<div class="mb-4 flex items-center justify-between">
-							<h2 class="text-xl font-bold text-white">Airbnb Options</h2>
-							<label class="ml-auto mr-3 flex cursor-pointer items-center gap-2 text-sm text-gray-300">
-								<input type="checkbox" bind:checked={sortByDistance} class="h-4 w-4 rounded border-gray-600 bg-gray-700" />
-								Sort by distance from {originName}
-							</label>
-							{#if vote.canAddOptions}
-								<button
-									on:click={() => { showAddOption = !showAddOption; optionError = ''; }}
-									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50"
-								>
-									{showAddOption ? 'Cancel' : '+ Add Option'}
-								</button>
-							{/if}
-						</div>
-
-						{#if vote.communityVote}
-							<p class="mb-4 text-sm text-emerald-300">
-								🤝 Community vote: everyone can add entries and edit their own.
-							</p>
-						{/if}
-
+					<div class="mt-3 space-y-4">
 						{#if showAddOption}
-							<div class="mb-6 rounded-xl border-2 border-gray-600 bg-gray-700/30 p-4 backdrop-blur-sm">
+							<div class="card p-4 sm:p-5">
 								<OptionForm
-									title="Add New Option"
-									submitLabel="Add Option"
+									title="Add option"
+									submitLabel="Add option"
 									{vacationDates}
 									submitting={addingOption}
 									error={optionError}
 									onSubmit={handleAddOption}
+									onCancel={() => {
+										showAddOption = false;
+										optionError = '';
+									}}
 								/>
 							</div>
 						{/if}
 
-						<div class="space-y-4">
-							{#each displayedOptions as option (option.id)}
+						{#each displayedOptions as option (option.id)}
+							<div id="option-{option.id}" class="scroll-mt-4">
 								{#if editingOptionId === option.id}
-									<!-- Edit Option Form -->
-									<div id="option-{option.id}" class="rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
+									<div class="card border-accent p-4 sm:p-5">
 										<OptionForm
-											title="Edit Option"
-											submitLabel="Update Option"
+											title="Edit option"
+											submitLabel="Save option"
 											initial={optionToValues(option)}
 											savedLocation={option.location}
 											{vacationDates}
@@ -641,248 +567,152 @@
 										/>
 									</div>
 								{:else}
-									<!-- Display Option -->
-									<div id="option-{option.id}" class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {selectedOptionId === option.id ? 'ring-4 ring-green-500' : ''} {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
-										<div class="flex items-start justify-between">
-											<div class="min-w-0 flex-1">
-												<div class="flex flex-wrap items-center gap-2">
-													<h3 class="min-w-0 break-words text-lg font-semibold text-white">{option.label}</h3>
-													<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
-													{#if option.isMine}
-														<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
-													{/if}
-												</div>
-												<DatesMismatchChip link={option.data?.airbnbLink} {vacationDates} />
-												{#if option.createdByUsername}
-													<p class="text-xs text-gray-400">added by {option.createdByUsername}</p>
-												{/if}
-												{#if option.data}
-													<div class="mt-2 space-y-2 text-sm text-gray-300">
-														{#if option.data.description}
-															<p>{option.data.description}</p>
-														{/if}
-														{#if option.data.benefits}
-															<div>
-																<span class="font-medium text-green-400">✓ Benefits:</span>
-																<p class="ml-4">{option.data.benefits}</p>
-															</div>
-														{/if}
-														{#if option.data.disadvantages}
-															<div>
-																<span class="font-medium text-red-400">✗ Disadvantages:</span>
-																<p class="ml-4">{option.data.disadvantages}</p>
-															</div>
-														{/if}
-														<div class="flex flex-wrap gap-4">
-															{#if option.data.country}
-																<span>📍 {option.data.country}</span>
-															{/if}
-															{#if option.data.travelTime > 0}
-																<span>⏱️ {option.data.travelTime} hours</span>
-															{/if}
-															<TravelChip
-																location={option.location}
-																{originName}
-																flightNeeded={option.data.flightNeeded}
-																onSelect={() => showOnMap(option.id)}
-															/>
-															{#if option.data.airbnbPrice > 0}
-																<span>💰 €{option.data.airbnbPrice.toFixed(2)} (Airbnb)</span>
-															{/if}
-															{#if option.data.totalPrice > 0}
-																<span>💵 €{option.data.totalPrice.toFixed(2)} (Per Person)</span>
-															{/if}
-															{#if option.data.flightNeeded}
-																<span>✈️ Flight</span>
-															{:else}
-																<span>🚗 Car</span>
-															{/if}
-														</div>
-														{#if option.data.airbnbLink && !option.externalData}
-															<a
-																href={option.data.airbnbLink}
-																target="_blank"
-																rel="noopener noreferrer"
-																class="inline-block text-blue-400 hover:text-blue-300"
-															>
-																View on Airbnb →
-															</a>
-														{/if}
-													</div>
-												{/if}
-												<!-- External Airbnb Data -->
-												<AirbnbExternalData externalData={option.externalData} optionId={option.id} />
-											</div>
+									<ListingCard
+										{option}
+										{gallery}
+										{originName}
+										{vacationDates}
+										selected={selectedOptionId === option.id}
+										onShowOnMap={() => showOnMap(option.id)}
+									>
+										{#snippet actions()}
 											{#if option.canEdit}
-												<div class="ml-4 flex gap-2">
-													<button
-														on:click={() => handleRescrapeOption(option.id)}
-														disabled={rescrapingOptionId !== null}
-														class="rounded-lg bg-gray-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 disabled:opacity-50"
-														title="Fetch property details again"
-														aria-label="Fetch property details again"
-													>
-														<span class="inline-block" class:animate-spin={rescrapingOptionId === option.id}>🔄</span>
-													</button>
-													<button
-														on:click={() => startEditOption(option.id)}
-														class="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-blue-700"
-														title="Edit option"
-													>
-														✏️
-													</button>
-													<button
-														on:click={() => handleDeleteOption(option.id)}
-														class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-red-700"
-														title="Delete option"
-													>
-														🗑️
-													</button>
-												</div>
+												<button
+													type="button"
+													on:click={() => handleRescrapeOption(option.id)}
+													disabled={rescrapingOptionId !== null}
+													class="btn btn-quiet btn-icon"
+													title="Fetch listing details again"
+													aria-label="Fetch details of {option.label} again"
+												>
+													<Icon name="refresh" class="size-4 {rescrapingOptionId === option.id ? 'animate-spin' : ''}" />
+												</button>
+												<button
+													type="button"
+													on:click={() => startEditOption(option.id)}
+													class="btn btn-quiet btn-icon"
+													title="Edit option"
+													aria-label="Edit {option.label}"
+												>
+													<Icon name="edit" />
+												</button>
+												<button
+													type="button"
+													on:click={() => handleDeleteOption(option.id)}
+													class="btn btn-danger btn-icon"
+													title="Delete option"
+													aria-label="Delete {option.label}"
+												>
+													<Icon name="trash" />
+												</button>
 											{/if}
-										</div>
-									</div>
-								{/if}
-							{:else}
-								<p class="text-center text-gray-400">No options added yet</p>
-							{/each}
-						</div>
-					</div>
-
-					<VoteMap
-						options={vote.options}
-						{origin}
-						selectedId={selectedOptionId}
-						bind:open={mapOpen}
-						onSelect={selectOption}
-						onSetLocation={startSetLocation}
-					/>
-				</div>
-
-				<!-- Sidebar -->
-				<div class="space-y-6">
-					<!-- Vote Now Button - Always visible for creators and collaborators -->
-					<div class="rounded-2xl border-2 border-green-500 bg-gradient-to-br from-green-600/90 to-emerald-600/90 p-6 shadow-2xl backdrop-blur-sm">
-						<h2 class="mb-2 text-xl font-bold text-white">Ready to vote?</h2>
-						<p class="mb-4 text-sm text-green-50">Cast your vote or see how others have voted</p>
-						<button
-							on:click={() => goto(`/vote/${voteId}`)}
-							class="w-full rounded-xl bg-white px-6 py-3 text-lg font-bold text-green-600 shadow-lg transition-all duration-300 hover:scale-105 hover:bg-green-50 hover:shadow-xl active:scale-95"
-						>
-							🗳️ Vote Now →
-						</button>
-					</div>
-
-					<!-- Actions -->
-					{#if vote.isCreator}
-						<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
-							<h2 class="mb-4 text-lg font-bold text-white">Actions</h2>
-							<div class="space-y-3">
-								<button
-									on:click={handleToggleDone}
-									class="w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50"
-								>
-									{vote.done ? 'Reopen Vote' : 'Mark as Done'}
-								</button>
-								<button
-									on:click={goToResults}
-									class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50"
-								>
-									📊 View Results
-								</button>
-								{#if vote.voteType === 'RANKING'}
-									<button
-										on:click={() => goto(`/votes/${voteId}/analysis`)}
-										class="w-full rounded-xl border-2 border-purple-600 bg-purple-600/20 px-4 py-2 font-semibold text-purple-300 backdrop-blur-sm transition-all duration-300 hover:border-purple-500 hover:bg-purple-600/30"
-									>
-										📈 Statistical Analysis
-									</button>
+										{/snippet}
+									</ListingCard>
 								{/if}
 							</div>
-						</div>
-					{/if}
-
-					<!-- Share Link -->
-					<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
-						<h2 class="mb-4 text-lg font-bold text-white">Share Vote</h2>
-						<p class="mb-3 text-sm text-gray-300">Share this link with others to let them vote:</p>
-						<div class="flex gap-2">
-							<input
-								type="text"
-								value={shareLink}
-								readonly
-								class="flex-1 rounded-xl border-2 border-gray-600 bg-gray-700/50 px-3 py-2 text-sm text-white"
-							/>
-							<button
-								on:click={copyShareLink}
-								class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50"
-							>
-								{linkCopied ? '✓' : 'Copy'}
-							</button>
-						</div>
-					</div>
-
-					<!-- Collaborators -->
-					{#if vote.isCreator}
-						<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-6 shadow-2xl backdrop-blur-sm">
-							<div class="mb-4 flex items-center justify-between">
-								<h2 class="text-lg font-bold text-white">Collaborators</h2>
-								<button
-									on:click={() => showAddCollaborator = !showAddCollaborator}
-									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-3 py-1 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105"
-								>
-									{showAddCollaborator ? 'Cancel' : '+ Add'}
-								</button>
-							</div>
-
-							{#if showAddCollaborator}
-								<div class="mb-4 rounded-lg border border-gray-600 bg-gray-700/50 p-3">
-									{#if collaboratorError}
-										<div class="mb-3 rounded-lg border border-red-800 bg-red-900/20 p-2 text-sm text-red-400">
-											{collaboratorError}
-										</div>
-									{/if}
-									<select
-										bind:value={selectedUserId}
-										class="mb-3 w-full rounded-lg border border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500"
-									>
-										<option value="">Select a user...</option>
-										{#each availableUsers as user}
-											<option value={user.id}>{user.username} ({user.email})</option>
-										{/each}
-									</select>
-									<button
-										on:click={handleAddCollaborator}
-										disabled={addingCollaborator || !selectedUserId}
-										class="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-700 disabled:bg-gray-600"
-									>
-										{addingCollaborator ? 'Adding...' : 'Add Collaborator'}
-									</button>
+						{:else}
+							{#if !showAddOption}
+								<div class="card">
+									<StateMessage
+										kind="empty"
+										icon="image"
+										title="No options yet"
+										text={vote.canAddOptions ? 'Add the first listing to vote on.' : ''}
+									/>
 								</div>
 							{/if}
+						{/each}
+					</div>
+				</section>
 
-							<div class="space-y-2">
-								{#each collaborators as collaborator}
-									<div class="flex items-center justify-between rounded-lg bg-gray-700/50 px-3 py-2">
-										<div>
-											<p class="text-sm font-medium text-white">{collaborator.username}</p>
-											<p class="text-xs text-gray-400">{collaborator.email}</p>
-										</div>
-										<button
-											on:click={() => handleRemoveCollaborator(collaborator.id)}
-											class="rounded bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700"
-										>
-											Remove
-										</button>
-									</div>
-								{:else}
-									<p class="text-center text-sm text-gray-400">No collaborators yet</p>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				</div>
+				<VoteMap
+					options={vote.options}
+					{origin}
+					selectedId={selectedOptionId}
+					bind:open={mapOpen}
+					onSelect={selectOption}
+					onSetLocation={startSetLocation}
+				/>
 			</div>
-		{/if}
-	</div>
+
+			<aside aria-label="Manage vote" class="card h-fit min-w-0 divide-y divide-line lg:sticky lg:top-6">
+				<section class="p-4 sm:p-5">
+					<h2 class="text-lg font-semibold">Share</h2>
+					<label for="shareLink" class="field-label mt-1">Send this link so others can vote.</label>
+					<div class="flex gap-2">
+						<input id="shareLink" type="text" value={shareLink} readonly on:focus={(e) => e.currentTarget.select()} class="field" />
+						<button type="button" on:click={copyShareLink} class="btn btn-secondary min-w-26 shrink-0">
+							<Icon name={linkCopied ? 'check' : 'copy'} />
+							<span aria-live="polite">{linkCopied ? 'Copied' : 'Copy'}</span>
+						</button>
+					</div>
+				</section>
+
+				{#if vote.isCreator}
+					<section class="p-4 sm:p-5">
+						<div class="flex items-center justify-between gap-2">
+							<h2 class="text-lg font-semibold">Collaborators</h2>
+							<button
+								type="button"
+								on:click={() => (showAddCollaborator = !showAddCollaborator)}
+								aria-expanded={showAddCollaborator}
+								class="btn btn-quiet -mr-3 px-3"
+							>
+								{#if showAddCollaborator}Cancel{:else}<Icon name="plus" /> Add{/if}
+							</button>
+						</div>
+
+						{#if showAddCollaborator}
+							<div class="inset mt-2 mb-3">
+								{#if collaboratorError}<p role="alert" class="mb-3 text-sm text-bad">{collaboratorError}</p>{/if}
+								<label for="collaborator" class="field-label">User</label>
+								<select id="collaborator" bind:value={selectedUserId} class="field">
+									<option value="">Select a user</option>
+									{#each availableUsers as user}
+										<option value={user.id}>{user.username} ({user.email})</option>
+									{/each}
+								</select>
+								<button
+									type="button"
+									on:click={handleAddCollaborator}
+									disabled={addingCollaborator || !selectedUserId}
+									class="btn btn-secondary mt-3 w-full"
+								>
+									{addingCollaborator ? 'Adding…' : 'Add collaborator'}
+								</button>
+							</div>
+						{/if}
+
+						<ul class="space-y-1">
+							{#each collaborators as collaborator}
+								<li class="flex items-center justify-between gap-2">
+									<div class="min-w-0 text-sm">
+										<p class="truncate font-medium">{collaborator.username}</p>
+										<p class="truncate text-muted">{collaborator.email}</p>
+									</div>
+									<button
+										type="button"
+										on:click={() => handleRemoveCollaborator(collaborator.id)}
+										aria-label="Remove {collaborator.username}"
+										class="btn btn-danger -mr-3 shrink-0 px-3"
+									>
+										Remove
+									</button>
+								</li>
+							{:else}
+								<li class="text-sm text-muted">No collaborators yet</li>
+							{/each}
+						</ul>
+					</section>
+
+					<section class="p-4 sm:p-5">
+						<h2 class="mb-3 text-lg font-semibold">{vote.done ? 'This vote is finished' : 'This vote is open'}</h2>
+						<button type="button" on:click={handleToggleDone} class="btn btn-secondary w-full">
+							{vote.done ? 'Reopen vote' : 'Finish vote'}
+						</button>
+					</section>
+				{/if}
+			</aside>
+		</div>
+	{/if}
 </div>

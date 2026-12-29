@@ -7,6 +7,8 @@
 	import TravelChip from '$lib/map/TravelChip.svelte';
 	import MapLegend from '$lib/map/MapLegend.svelte';
 	import { compareByDistance } from '$lib/map/travel';
+	import PageHeader from '$lib/ui/PageHeader.svelte';
+	import StateMessage from '$lib/ui/StateMessage.svelte';
 	import type { MapOptionDto, TravelOriginDto } from '../../generated/models';
 
 	let options: MapOptionDto[] = [];
@@ -17,6 +19,7 @@
 	let voteFilter: number | 'all' = 'all';
 	let hideFinished = true;
 	let selectedId: number | null = null;
+	let mapElement: HTMLElement;
 
 	onMount(async () => {
 		try {
@@ -42,68 +45,77 @@
 		selectedId = id;
 		document.getElementById(`map-option-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 	}
+
+	// On a phone the map is above the list, usually out of view
+	function showOnMap(id: number) {
+		selectedId = id;
+		mapElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	}
 </script>
 
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 py-8">
-	<div class="mx-auto max-w-6xl px-4">
-		<div class="mb-6 flex items-center justify-between gap-4">
-			<h1 class="bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-3xl font-extrabold text-transparent">
-				All listings on the map
-			</h1>
-			<a
-				href="/"
-				class="rounded-xl border-2 border-gray-600 bg-gray-800/50 px-4 py-2 text-sm font-semibold text-white hover:border-gray-500"
-			>
-				← Back
-			</a>
+<div class="page">
+	<PageHeader title="All listings on the map" />
+
+	{#if loading}
+		<StateMessage kind="loading" title="Loading map" />
+	{:else if error}
+		<StateMessage kind="error" title="The map could not be loaded" text={error} />
+	{:else}
+		<div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+			<label class="flex min-w-0 items-center gap-3 text-sm text-muted max-sm:w-full">
+				Vote
+				<select bind:value={voteFilter} class="field sm:w-64">
+					<option value="all">All votes</option>
+					{#each votes.filter((v) => !hideFinished || !v.done) as vote (vote.id)}
+						<option value={vote.id}>{vote.title}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="flex min-h-11 items-center gap-2.5 text-sm text-muted">
+				<input type="checkbox" bind:checked={hideFinished} class="checkbox" />
+				Hide finished votes
+			</label>
 		</div>
 
-		{#if loading}
-			<p class="py-20 text-center text-gray-300">Loading map…</p>
-		{:else if error}
-			<div class="rounded-2xl border-2 border-red-800 bg-red-900/30 p-6 text-center text-red-400">{error}</div>
-		{:else}
-			<div class="mb-4 flex flex-wrap items-center gap-4 text-sm text-gray-300">
-				<label class="flex items-center gap-2">
-					Vote
-					<select
-						bind:value={voteFilter}
-						class="rounded-lg border border-gray-600 bg-gray-700 px-3 py-1.5 text-white"
-					>
-						<option value="all">All votes</option>
-						{#each votes.filter((v) => !hideFinished || !v.done) as vote (vote.id)}
-							<option value={vote.id}>{vote.title}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="flex cursor-pointer items-center gap-2">
-					<input type="checkbox" bind:checked={hideFinished} class="h-4 w-4 rounded border-gray-600 bg-gray-700" />
-					Hide finished votes
-				</label>
+		<div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr] lg:gap-8">
+			<div
+				bind:this={mapElement}
+				class="min-w-0 scroll-mt-4 [--map-height:45vh] lg:sticky lg:top-4 lg:[--map-height:calc(100vh-18rem)]"
+			>
+				<ListingMap
+					{markers}
+					{origin}
+					{selectedId}
+					height="var(--map-height)"
+					onSelect={select}
+					ariaLabel="Map of all listings of all votes"
+				/>
+				<MapLegend {originName} />
 			</div>
 
-			<ListingMap {markers} {origin} {selectedId} onSelect={select} ariaLabel="Map of all listings of all votes" />
-			<MapLegend {originName} />
-
-			<ul class="mt-6 space-y-2">
+			<ul class="min-w-0 divide-y divide-line border-y border-line">
 				{#each shown as option (option.optionId)}
 					<li
 						id="map-option-{option.optionId}"
-						class="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 bg-gray-800/60 px-4 py-3 text-sm text-gray-200 {selectedId === option.optionId ? 'border-green-500' : 'border-gray-700'}"
+						class="scroll-my-4 px-3 py-3 text-sm transition-colors {selectedId === option.optionId ? 'bg-raised' : ''}"
 					>
-						<div class="min-w-0">
-							<p class="font-semibold text-white">{option.label}</p>
-							<a href="/votes/{option.voteId}" class="text-xs text-blue-400 hover:text-blue-300">{option.voteTitle}</a>
+						<p class="font-display text-base font-semibold break-words">{option.label}</p>
+						<p class="break-words text-muted">
+							<a href="/votes/{option.voteId}" class="link inline-flex min-h-11 items-center lg:min-h-8">{option.voteTitle}</a>
 							{#if option.location.city}
-								<span class="text-xs text-gray-400">· {option.location.city}</span>
+								<span>· {option.location.city}</span>
 							{/if}
+						</p>
+						<div class="flex min-h-11 lg:min-h-8">
+							<TravelChip location={option.location} {originName} onSelect={() => showOnMap(option.optionId)} />
 						</div>
-						<TravelChip location={option.location} {originName} onSelect={() => (selectedId = option.optionId)} />
 					</li>
 				{:else}
-					<li class="text-center text-gray-400">No located listings{hideFinished ? ' in open votes' : ''} yet.</li>
+					<li class="px-3 py-10 text-center text-sm text-muted">
+						No located listings{hideFinished ? ' in open votes' : ''} yet.
+					</li>
 				{/each}
 			</ul>
-		{/if}
-	</div>
+		</div>
+	{/if}
 </div>

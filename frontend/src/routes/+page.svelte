@@ -1,194 +1,236 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
-	import type { VoteListWithRelationshipDto } from '../generated/models';
+	import { getEnrichedVoteApi, getVoteApi, getVoteSubmissionApi, handleApiError } from '$lib/apiHelpers';
+	import ListingPhoto from '$lib/listing/ListingPhoto.svelte';
+	import { dateToIso, formatDateRange, toStayDates } from '$lib/listingDates';
+	import Icon from '$lib/ui/Icon.svelte';
+	import StateMessage from '$lib/ui/StateMessage.svelte';
+	import type { VoteListWithRelationshipDto, VoteWithEnrichedAirbnbOptionsDto } from '../generated/models';
+	import { ResponseError } from '../generated/runtime';
+
+	const FINISHED_KEY = 'finishedVotes';
 
 	let votes: VoteListWithRelationshipDto[] = [];
-	let loading = false;
+	let loading = true;
 	let error = '';
 
-	onMount(async () => {
-		await loadVotes();
-	});
+	// By vote id. No entry: not loaded yet; null: could not be loaded
+	let details: Record<number, VoteWithEnrichedAirbnbOptionsDto | null> = {};
+	let voted: Record<number, boolean | null> = {};
+	let finishedIds: number[] = [];
+
+	$: open = votes.filter((vote) => !finishedIds.includes(vote.id));
+	$: finished = votes.filter((vote) => finishedIds.includes(vote.id));
+	// Two and four fill rows of two, three fill one row
+	$: columns =
+		open.length === 1
+			? ''
+			: open.length === 3
+				? 'lg:grid-cols-3'
+				: open.length > 4
+					? 'md:grid-cols-2 lg:grid-cols-3'
+					: 'md:grid-cols-2';
+
+	onMount(loadVotes);
 
 	async function loadVotes() {
 		loading = true;
 		error = '';
 
 		try {
-			const voteApi = getVoteApi();
-			votes = await voteApi.getAllVotesWithRelationship();
+			votes = await getVoteApi().getAllVotesWithRelationship();
+			finishedIds = rememberedFinished();
+			loadDetails(votes);
 		} catch (err) {
 			error = await handleApiError(err);
 		} finally {
 			loading = false;
 		}
 	}
+
+	async function loadDetails(votes: VoteListWithRelationshipDto[]) {
+		votes.forEach((vote) => loadVoted(vote.id));
+		await Promise.all(votes.map((vote) => loadDetail(vote.id)));
+		// All at once, so the page is rearranged at most one time
+		finishedIds = votes.map((vote) => vote.id).filter((id) => details[id]?.done ?? finishedIds.includes(id));
+		try {
+			localStorage.setItem(FINISHED_KEY, JSON.stringify(finishedIds));
+		} catch {
+			// Only saves the next visit from rearranging
+		}
+	}
+
+	async function loadDetail(voteId: number) {
+		let detail: VoteWithEnrichedAirbnbOptionsDto | null = null;
+		try {
+			detail = await getEnrichedVoteApi().getEnrichedAirbnbVote({ voteId });
+		} catch {
+			// The vote is usable without its details
+		}
+		details = { ...details, [voteId]: detail };
+	}
+
+	async function loadVoted(voteId: number) {
+		let result: boolean | null = null;
+		try {
+			await getVoteSubmissionApi().getMySubmission({ voteId });
+			result = true;
+		} catch (err) {
+			if (err instanceof ResponseError && err.response.status === 404) result = false;
+		}
+		voted = { ...voted, [voteId]: result };
+	}
+
+	/** The list does not say which votes are finished, so the last known state avoids showing them as open first. */
+	function rememberedFinished(): number[] {
+		try {
+			const ids = JSON.parse(localStorage.getItem(FINISHED_KEY) ?? '[]');
+			return Array.isArray(ids) ? ids : [];
+		} catch {
+			return [];
+		}
+	}
+
+	function photosOf(detail: VoteWithEnrichedAirbnbOptionsDto | null | undefined, max: number) {
+		return (detail?.options ?? []).filter((option) => option.externalData?.hasPictureDownloaded).slice(0, max);
+	}
+
+	function datesOf(detail: VoteWithEnrichedAirbnbOptionsDto | null | undefined): string | null {
+		const stay = toStayDates(dateToIso(detail?.vacationStart), dateToIso(detail?.vacationEnd));
+		return stay && formatDateRange(stay);
+	}
+
+	function optionCount(detail: VoteWithEnrichedAirbnbOptionsDto): string {
+		const count = detail.options.length;
+		return count === 0 ? 'No options yet' : `${count} ${count === 1 ? 'option' : 'options'}`;
+	}
 </script>
 
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
-	<!-- Hero Section -->
-	<div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-		<div class="text-center">
-			<div class="mb-6 inline-flex items-center justify-center">
-				<div class="text-7xl sm:text-8xl">🏠</div>
-			</div>
-			<h1 class="mb-4 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-5xl font-extrabold text-transparent sm:text-6xl md:text-7xl">
-				SaltyVote
-			</h1>
-			<p class="mx-auto mb-8 max-w-2xl text-lg text-gray-300 sm:text-xl">
-				Compare Airbnb properties and make group decisions with ease.
-				<span class="text-blue-400">Collaborate</span>,
-				<span class="text-purple-400">vote</span>, and
-				<span class="text-green-400">choose together</span>.
-			</p>
+{#snippet roles(vote: VoteListWithRelationshipDto)}
+	{#if vote.isCreator}<span class="badge">Creator</span>{/if}
+	{#if vote.isCollaborator}<span class="badge">Collaborator</span>{/if}
+{/snippet}
 
-			<!-- Action Buttons -->
-			<div class="mb-16 flex flex-wrap justify-center gap-4">
-				<a
-					href="/map"
-					class="inline-flex items-center gap-2 rounded-xl border-2 border-blue-600 bg-blue-600/20 px-6 py-3 font-bold text-blue-300 transition-all duration-300 hover:bg-blue-600/30"
-				>
-					🗺️ Map of all listings
-				</a>
-				<!-- TODO: Create disabled
-				<a
-					href="/create-vote"
-					class="group relative inline-flex items-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-8 py-4 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50"
-				>
-					<span class="relative z-10">+ Create New Vote</span>
-					<svg class="relative z-10 h-5 w-5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-					</svg>
-				</a>
-				-->
-			</div>
-		</div>
+{#snippet facts(detail: VoteWithEnrichedAirbnbOptionsDto | null | undefined)}
+	{@const dates = datesOf(detail)}
+	{#if dates}<span class="inline-flex items-center gap-1.5"><Icon name="calendar" /> {dates}</span>{/if}
+	{#if detail}<span class="inline-flex items-center gap-1.5"><Icon name="image" /> {optionCount(detail)}</span>{/if}
+{/snippet}
 
-		<!-- Votes Section -->
-		<div class="mx-auto max-w-6xl">
-			<div class="mb-8 flex items-center justify-between">
-				<h2 class="text-3xl font-bold text-white">
-					<span class="bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">Active Votes</span>
-				</h2>
-				{#if !loading && votes.length > 0}
-					<div class="rounded-full bg-blue-600/20 px-4 py-2 text-sm font-semibold text-blue-400">
-						{votes.length} {votes.length === 1 ? 'Vote' : 'Votes'}
-					</div>
-				{/if}
-			</div>
-
-			{#if loading}
-				<div class="flex items-center justify-center py-24">
-					<div class="text-center">
-						<svg
-							class="mx-auto h-12 w-12 animate-spin text-blue-500"
-							xmlns="http://www.w3.org/2000/svg"
-							fill="none"
-							viewBox="0 0 24 24"
-						>
-							<circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-							<path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-						</svg>
-						<p class="mt-4 text-gray-400">Loading votes...</p>
-					</div>
-				</div>
-			{:else if error}
-				<div class="rounded-2xl border-2 border-red-800 bg-red-900/20 p-8 text-center backdrop-blur-sm">
-					<div class="mb-3 text-4xl">⚠️</div>
-					<p class="text-lg font-semibold text-red-400">{error}</p>
-				</div>
-			{:else if votes.length === 0}
-				<div class="rounded-2xl border-2 border-dashed border-gray-600 bg-gray-800/30 p-12 text-center backdrop-blur-sm">
-					<div class="mb-4 text-6xl">🗳️</div>
-					<h3 class="mb-3 text-2xl font-bold text-white">No votes yet</h3>
-					<p class="mb-6 text-gray-400">Be the first to create a vote and start comparing Airbnb properties!</p>
-					<a
-						href="/create-vote"
-						class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-8 py-4 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105"
+<!-- One card for every number of votes: photos on top when narrow, beside the text when it has the page to itself -->
+{#snippet openVote(vote: VoteListWithRelationshipDto)}
+	{@const detail = details[vote.id]}
+	{@const photos = photosOf(detail, 4)}
+	<article class="card @container overflow-hidden">
+		<div class="flex h-full flex-col @2xl:grid @2xl:min-h-96 @2xl:grid-cols-2 @4xl:min-h-[30rem] @4xl:grid-cols-[3fr_2fr]">
+			<a
+				href="/vote/{vote.id}"
+				tabindex="-1"
+				aria-hidden="true"
+				class="relative block aspect-[3/2] shrink-0 bg-raised @2xl:aspect-auto {detail === undefined ? 'animate-pulse' : ''}"
+			>
+				{#if photos.length > 0}
+					<div
+						class="absolute inset-0 grid gap-0.5 bg-surface {photos.length === 1 ? '' : 'grid-cols-[2fr_1fr]'} {['', '', 'grid-rows-2', 'grid-rows-3'][
+							photos.length - 1
+						]}"
 					>
-						<span>+ Create Your First Vote</span>
-						<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-						</svg>
-					</a>
-				</div>
-			{:else}
-				<div class="flex justify-center">
-					<div class="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3 w-full max-w-7xl mx-auto">
-						{#each votes as vote}
-							<div
-								class="group relative overflow-hidden rounded-2xl border-2 p-5 backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl flex flex-col
-									{vote.isCreator
-										? 'border-blue-500 bg-gradient-to-br from-blue-900/40 to-blue-800/20 hover:shadow-blue-500/30'
-										: vote.isCollaborator
-											? 'border-purple-500 bg-gradient-to-br from-purple-900/40 to-purple-800/20 hover:shadow-purple-500/30'
-											: 'border-gray-600 bg-gradient-to-br from-gray-800/60 to-gray-700/30 hover:border-gray-500 hover:shadow-gray-500/20'}"
-							>
-							<!-- Decorative gradient overlay -->
-							<div class="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100
-								{vote.isCreator
-									? 'bg-gradient-to-br from-blue-500/10 to-transparent'
-									: vote.isCollaborator
-										? 'bg-gradient-to-br from-purple-500/10 to-transparent'
-										: 'bg-gradient-to-br from-gray-500/10 to-transparent'}"
-							></div>
-
-							<div class="relative z-10 flex flex-col h-full">
-								<div class="mb-3 flex items-start justify-between gap-3">
-									<h3 class="flex-1 text-xl font-bold leading-tight text-white">
-										{vote.title}
-									</h3>
-									<div class="flex flex-col gap-1.5">
-										{#if vote.isCreator}
-											<span class="flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
-												<svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-													<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-												</svg>
-												Creator
-											</span>
-										{/if}
-										{#if vote.isCollaborator}
-											<span class="flex items-center gap-1 rounded-full bg-purple-600 px-2.5 py-1 text-xs font-bold text-white shadow-lg">
-												<svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-													<path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
-												</svg>
-												Collab
-											</span>
-										{/if}
-									</div>
-								</div>
-								{#if vote.description}
-									<p class="mb-4 line-clamp-3 text-base leading-relaxed text-gray-300">
-										{vote.description}
-									</p>
-								{:else}
-									<div class="mb-4"></div>
-								{/if}
-								<div class="mt-auto flex gap-3 w-full">
-									<a
-										href="/votes/{vote.id}"
-										class="group/btn flex flex-1 items-center justify-center gap-2 rounded-lg border-2 border-gray-500 bg-gray-700/50 px-5 py-3.5 text-base font-bold text-white transition-all duration-200 hover:border-gray-400 hover:bg-gray-600"
-									>
-										<svg class="h-5 w-5 transition-transform group-hover/btn:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-										</svg>
-										Add
-									</a>
-									<a
-										href="/vote/{vote.id}"
-										class="group/btn flex flex-1 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-green-600 to-green-700 px-5 py-3.5 text-base font-bold text-white shadow-md transition-all duration-200 hover:scale-105 hover:shadow-green-500/50"
-									>
-										<span>🗳️</span>
-										Vote
-									</a>
-								</div>
+						{#each photos as option, i (option.id)}
+							<div class="min-h-0 min-w-0 {i === 0 ? ['', '', 'row-span-2', 'row-span-3'][photos.length - 1] : ''}">
+								<ListingPhoto {option} zoom={false} />
 							</div>
-						</div>
 						{/each}
 					</div>
+				{:else if detail !== undefined}
+					<span class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-faint">
+						<Icon name="image" class="size-8" />
+						{#if detail}No photos yet{/if}
+					</span>
+				{/if}
+			</a>
+
+			<div class="flex min-w-0 flex-1 flex-col p-4 @lg:p-6 @4xl:p-8">
+				<div class="flex min-h-6 flex-wrap items-center gap-2">
+					{@render roles(vote)}
+					{#if voted[vote.id] === true}
+						<span class="badge badge-good"><Icon name="check" class="size-3.5" /> You voted</span>
+					{:else if voted[vote.id] === false}
+						<span class="badge badge-accent">Not voted yet</span>
+					{/if}
 				</div>
-			{/if}
+				<h2 class="mt-3 text-2xl leading-tight font-bold tracking-tight break-words @4xl:text-5xl @4xl:leading-[1.05]">{vote.title}</h2>
+				{#if vote.description}
+					<p class="mt-2 line-clamp-3 break-words whitespace-pre-line text-muted @2xl:line-clamp-6 @4xl:mt-4">{vote.description}</p>
+				{/if}
+				<div class="mt-4 flex min-h-6 flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted">{@render facts(detail)}</div>
+
+				<div class="mt-auto flex flex-col gap-2 pt-6 @md:flex-row @2xl:flex-col">
+					<a href="/vote/{vote.id}" class="btn btn-primary flex-1 @2xl:min-h-13 @2xl:text-base">
+						{voted[vote.id] ? 'Change your vote' : 'Vote'}
+					</a>
+					<a href="/votes/{vote.id}" class="btn btn-secondary flex-1 @2xl:min-h-13 @2xl:text-base">
+						{detail && !detail.canAddOptions ? 'View options' : 'View or add options'}
+					</a>
+				</div>
+			</div>
 		</div>
-	</div>
+	</article>
+{/snippet}
+
+{#snippet finishedVote(vote: VoteListWithRelationshipDto)}
+	{@const detail = details[vote.id]}
+	{@const [photo] = photosOf(detail, 1)}
+	<li class="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between md:gap-6">
+		<div class="flex min-w-0 items-center gap-4">
+			<div class="h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-raised">
+				{#if photo}<ListingPhoto option={photo} zoom={false} />{/if}
+			</div>
+			<div class="min-w-0">
+				<h3 class="text-lg leading-snug font-semibold break-words">{vote.title}</h3>
+				<div class="mt-1 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+					{@render facts(detail)}
+					{@render roles(vote)}
+				</div>
+			</div>
+		</div>
+		<div class="flex shrink-0 flex-wrap gap-2">
+			<a href="/votes/{vote.id}/results" class="btn btn-secondary"><Icon name="trophy" /> Results</a>
+			<a href="/votes/{vote.id}" class="btn btn-quiet">Options</a>
+			<a href="/vote/{vote.id}" class="btn btn-quiet">{voted[vote.id] ? 'Your vote' : 'Ballot'}</a>
+		</div>
+	</li>
+{/snippet}
+
+<div class="page">
+	<h1 class="sr-only">Votes</h1>
+
+	{#if loading}
+		<StateMessage kind="loading" title="Loading votes" />
+	{:else if error}
+		<StateMessage kind="error" title="The votes could not be loaded" text={error}>
+			<button type="button" on:click={loadVotes} class="btn btn-secondary"><Icon name="refresh" /> Try again</button>
+		</StateMessage>
+	{:else if votes.length === 0}
+		<!-- TODO: Create disabled, except here -->
+		<StateMessage kind="empty" title="No votes yet" text="Create a vote and add the first places to stay.">
+			<a href="/create-vote" class="btn btn-primary"><Icon name="plus" /> Create a vote</a>
+		</StateMessage>
+	{:else}
+		{#if open.length > 0}
+			<div class="grid gap-4 sm:gap-6 {columns}">
+				{#each open as vote (vote.id)}{@render openVote(vote)}{/each}
+			</div>
+		{:else}
+			<p class="text-muted">No open votes right now.</p>
+		{/if}
+
+		{#if finished.length > 0}
+			<section class={open.length > 0 ? 'mt-12' : 'mt-6'}>
+				<h2 class="section-title">Finished votes</h2>
+				<ul class="mt-2 divide-y divide-line">
+					{#each finished as vote (vote.id)}{@render finishedVote(vote)}{/each}
+				</ul>
+			</section>
+		{/if}
+	{/if}
 </div>

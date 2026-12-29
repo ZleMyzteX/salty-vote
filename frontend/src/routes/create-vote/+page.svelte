@@ -2,6 +2,8 @@
 	import { goto } from '$app/navigation';
 	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
+	import Icon from '$lib/ui/Icon.svelte';
+	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import { isoToDate, toStayDates, vacationDatesError, type StayDates } from '$lib/listingDates';
 	import type { CreateAirbnbVoteDto, AirbnbVoteOptionDto } from '../../generated/models';
 
@@ -181,369 +183,182 @@
 			loading = false;
 		}
 	}
-
-	function handleBack() {
-		goto('/');
-	}
 </script>
 
-<div class="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 py-8">
-	<div class="mx-auto max-w-6xl px-4">
-		<!-- Header -->
-		<div class="mb-8 flex items-center justify-between">
+<div class="page max-w-3xl">
+	<PageHeader
+		title="Create vote"
+		subtitle="Compare vacation rentals and let others help decide."
+		back={{ href: '/', label: 'All votes' }}
+	/>
+
+	<form on:submit={handleSubmit} class="space-y-10">
+		<section class="space-y-5">
+			<h2 class="section-title">About the vote</h2>
 			<div>
-				<h1 class="mb-2 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-4xl font-extrabold text-transparent">
-					Create Airbnb Vote
-				</h1>
-				<p class="mt-1 text-gray-300">Compare vacation rentals and let others help decide</p>
+				<label for="title" class="field-label">Title *</label>
+				<input
+					id="title"
+					type="text"
+					bind:value={title}
+					placeholder="e.g. Where should we go for our next vacation?"
+					disabled={loading}
+					class="field"
+				/>
 			</div>
-			<button
-				type="button"
-				on:click={handleBack}
-				class="rounded-xl border-2 border-gray-600 bg-gray-800/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-700/50"
-			>
-				← Back
+			<div>
+				<label for="description" class="field-label">Description (optional)</label>
+				<textarea
+					id="description"
+					bind:value={description}
+					placeholder="Add more details about this vote"
+					disabled={loading}
+					rows="3"
+					class="field"
+				></textarea>
+			</div>
+		</section>
+
+		<fieldset class="min-w-0">
+			<legend class="section-title mb-5">Vacation dates (optional)</legend>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<label class="block min-w-0">
+					<span class="field-label">From</span>
+					<input type="date" bind:value={vacationStart} disabled={loading} class="field" />
+				</label>
+				<label class="block min-w-0">
+					<span class="field-label">To</span>
+					<input type="date" bind:value={vacationEnd} disabled={loading} class="field" />
+				</label>
+			</div>
+		</fieldset>
+
+		<section>
+			<h2 class="section-title mb-5">Voting</h2>
+			<div class="grid gap-5 sm:grid-cols-2 sm:gap-4">
+				<div>
+					<label for="voteType" class="field-label">Vote type *</label>
+					<select id="voteType" bind:value={voteType} disabled={loading} class="field">
+						<option value="RANKING">Ranking</option>
+					</select>
+				</div>
+				<label class="flex min-h-11 items-start gap-3 sm:pt-7">
+					<input type="checkbox" bind:checked={communityVote} disabled={loading} class="checkbox mt-0.5" />
+					<span class="text-sm">
+						<span class="block font-medium">Community vote</span>
+						<span class="block text-muted">Everyone can add entries; you can edit all</span>
+					</span>
+				</label>
+			</div>
+		</section>
+
+		<section>
+			<h2 class="section-title">Options</h2>
+			<p class="mt-1 text-sm text-muted">
+				{communityVote ? 'Optional: leave empty and let everyone add their own later' : 'Optional: you and your collaborators can add more later'}
+			</p>
+
+			<div class="mt-5 space-y-4">
+				{#each options as option, index}
+					<div class="card p-4 sm:p-5" role="group" aria-labelledby="option-title-{index}">
+						<div class="mb-3 flex items-center justify-between">
+							<h3 id="option-title-{index}" class="text-lg font-semibold">Option {index + 1}</h3>
+							<button
+								type="button"
+								on:click={() => removeOption(index)}
+								disabled={loading}
+								aria-label="Remove option {index + 1}"
+								class="btn btn-danger -mr-3 px-3"
+							>
+								Remove
+							</button>
+						</div>
+
+						<div class="space-y-4">
+							<label class="block">
+								<span class="field-label">Label *</span>
+								<input
+									type="text"
+									bind:value={option.label}
+									placeholder="e.g. Cozy cabin in the mountains"
+									disabled={loading}
+									class="field"
+								/>
+							</label>
+							<div>
+								<label class="block">
+									<span class="field-label">Airbnb link *</span>
+									<input
+										type="url"
+										bind:value={option.airbnbLink}
+										placeholder="https://www.airbnb.com/..."
+										disabled={loading}
+										class="field"
+									/>
+								</label>
+								<LinkDatesHint
+									link={option.airbnbLink}
+									{vacationDates}
+									disabled={loading}
+									onLinkChange={(link) => (options[index].airbnbLink = link)}
+									onUseAsVacationDates={useAsVacationDates}
+								/>
+							</div>
+
+							<div class="grid gap-4 sm:grid-cols-2">
+								<label class="block">
+									<span class="field-label">Airbnb price (€)</span>
+									<input type="number" step="0.01" bind:value={option.airbnbPrice} placeholder="0.00" disabled={loading} class="field" />
+								</label>
+								<label class="block">
+									<span class="field-label">Total price per person (€)</span>
+									<input type="number" step="0.01" bind:value={option.totalPrice} placeholder="0.00" disabled={loading} class="field" />
+								</label>
+								<label class="block">
+									<span class="field-label">Country</span>
+									<input type="text" bind:value={option.country} placeholder="e.g. Switzerland" disabled={loading} class="field" />
+								</label>
+								<label class="block">
+									<span class="field-label">Travel time (hours)</span>
+									<input type="number" bind:value={option.travelTime} placeholder="0" disabled={loading} class="field" />
+								</label>
+							</div>
+							<label class="inline-flex min-h-11 items-center gap-3 text-sm">
+								<input type="checkbox" bind:checked={option.flightNeeded} disabled={loading} class="checkbox" />
+								Flight needed
+							</label>
+
+							<label class="block">
+								<span class="field-label">Description</span>
+								<textarea bind:value={option.description} placeholder="Add details about this option" disabled={loading} rows="2" class="field"></textarea>
+							</label>
+
+							<label class="block">
+								<span class="field-label">Benefits</span>
+								<textarea bind:value={option.benefits} placeholder="What are the advantages of this option?" disabled={loading} rows="2" class="field"></textarea>
+							</label>
+
+							<label class="block">
+								<span class="field-label">Disadvantages</span>
+								<textarea bind:value={option.disadvantages} placeholder="What are the downsides of this option?" disabled={loading} rows="2" class="field"></textarea>
+							</label>
+						</div>
+					</div>
+				{/each}
+
+				<button type="button" on:click={addOption} disabled={loading} class="btn btn-secondary">
+					<Icon name="plus" /> {options.length ? 'Add another option' : 'Add option'}
+				</button>
+			</div>
+		</section>
+
+		<div class="space-y-4 border-t border-line pt-6">
+			<!-- Next to the button, so the outcome is visible at the end of a long form -->
+			{#if error}<p role="alert" class="note note-bad">{error}</p>{/if}
+			{#if success}<p role="status" class="note">Vote created. Opening it now…</p>{/if}
+			<button type="submit" disabled={loading || success} class="btn btn-primary btn-lg w-full sm:w-auto">
+				{loading ? 'Creating vote…' : 'Create vote'}
 			</button>
 		</div>
-
-		<!-- Main Form Card -->
-		<div class="rounded-2xl border-2 border-gray-700 bg-gradient-to-br from-gray-800/80 to-gray-900/80 p-8 shadow-2xl backdrop-blur-sm">
-			{#if success}
-				<div
-					class="mb-6 rounded-xl border-2 border-green-800 bg-green-900/30 p-4 text-center backdrop-blur-sm"
-				>
-					<div class="mb-2 text-3xl">✅</div>
-					<p class="text-sm font-semibold text-green-400">Vote created successfully! Redirecting...</p>
-				</div>
-			{/if}
-
-			{#if error}
-				<div
-					class="mb-6 rounded-xl border-2 border-red-800 bg-red-900/30 p-4 text-center backdrop-blur-sm"
-				>
-					<div class="mb-2 text-3xl">⚠️</div>
-					<p class="text-sm font-semibold text-red-400">{error}</p>
-				</div>
-			{/if}
-
-			<form on:submit={handleSubmit} class="space-y-6">
-				<!-- Title -->
-				<div>
-					<label for="title" class="mb-2 block text-sm font-semibold text-gray-300">
-						Vote Title *
-					</label>
-					<input
-						id="title"
-						type="text"
-						bind:value={title}
-						placeholder="e.g., Where should we go for our next vacation?"
-						disabled={loading}
-						class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-					/>
-				</div>
-
-				<!-- Description -->
-				<div>
-					<label for="description" class="mb-2 block text-sm font-semibold text-gray-300">
-						Description (optional)
-					</label>
-					<textarea
-						id="description"
-						bind:value={description}
-						placeholder="Add more details about this vote..."
-						disabled={loading}
-						rows="3"
-						class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-					></textarea>
-				</div>
-
-				<!-- Vacation dates -->
-				<fieldset>
-					<legend class="mb-2 block text-sm font-semibold text-gray-300">Vacation dates (optional)</legend>
-					<div class="grid gap-4 sm:grid-cols-2">
-						<div>
-							<label for="vacationStart" class="mb-1 block text-xs text-gray-400">From</label>
-							<input
-								id="vacationStart"
-								type="date"
-								bind:value={vacationStart}
-								disabled={loading}
-								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-							/>
-						</div>
-						<div>
-							<label for="vacationEnd" class="mb-1 block text-xs text-gray-400">To</label>
-							<input
-								id="vacationEnd"
-								type="date"
-								bind:value={vacationEnd}
-								disabled={loading}
-								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-							/>
-						</div>
-					</div>
-				</fieldset>
-
-				<div class="grid gap-6 md:grid-cols-2">
-					<!-- Vote Type -->
-					<div>
-						<label for="voteType" class="mb-2 block text-sm font-semibold text-gray-300">
-							Vote Type *
-						</label>
-						<select
-							id="voteType"
-							bind:value={voteType}
-							disabled={loading}
-							class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-						>
-							<option value="RANKING">Ranking Vote</option>
-						</select>
-					</div>
-
-					<!-- Community Vote -->
-					<div class="flex items-center">
-						<label class="flex cursor-pointer items-start">
-							<input
-								type="checkbox"
-								bind:checked={communityVote}
-								disabled={loading}
-								class="mt-1 h-4 w-4 cursor-pointer rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500"
-							/>
-							<span class="ml-3">
-								<span class="block text-sm font-semibold text-gray-300">Community vote</span>
-								<span class="block text-xs text-gray-400">Everyone can add their own entries; you can edit all</span>
-							</span>
-						</label>
-					</div>
-				</div>
-
-				<!-- Airbnb Options Section -->
-				<div class="rounded-xl border-2 border-gray-700 bg-gray-700/20 p-6 backdrop-blur-sm">
-					<div class="mb-4 flex items-center justify-between">
-						<div>
-							<h3 class="text-lg font-bold text-white">Airbnb Options</h3>
-							<p class="text-xs text-gray-400">
-								{communityVote ? 'Optional: leave empty and let everyone add their own later' : 'Optional: you and your collaborators can add more later'}
-							</p>
-						</div>
-					</div>
-
-					<div class="space-y-6">
-						{#each options as option, index}
-							<div class="rounded-xl border-2 border-gray-600 bg-gradient-to-br from-gray-800/60 to-gray-900/60 p-6 backdrop-blur-sm">
-								<div class="mb-4 flex items-center justify-between">
-									<h4 class="font-semibold text-white">Option {index + 1}</h4>
-									<button
-										type="button"
-										on:click={() => removeOption(index)}
-										disabled={loading}
-										class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white transition-all hover:bg-red-700 disabled:opacity-50"
-									>
-										Remove
-									</button>
-								</div>
-
-								<div class="grid gap-4 md:grid-cols-2">
-									<!-- Label -->
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Label *
-										</label>
-										<input
-											type="text"
-											bind:value={option.label}
-											placeholder="e.g., Cozy Cabin in the Mountains"
-											disabled={loading}
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-
-									<!-- Airbnb Link -->
-									<div class="md:col-span-2">
-										<label class="block">
-											<span class="mb-2 block text-sm font-semibold text-gray-300">
-												Airbnb Link *
-											</span>
-											<input
-												type="url"
-												bind:value={option.airbnbLink}
-												placeholder="https://www.airbnb.com/..."
-												disabled={loading}
-												class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-											/>
-										</label>
-										<LinkDatesHint
-											link={option.airbnbLink}
-											{vacationDates}
-											disabled={loading}
-											onLinkChange={(link) => (options[index].airbnbLink = link)}
-											onUseAsVacationDates={useAsVacationDates}
-										/>
-									</div>
-
-									<!-- Description -->
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Description
-										</label>
-										<textarea
-											bind:value={option.description}
-											placeholder="Add details about this option..."
-											disabled={loading}
-											rows="2"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										></textarea>
-									</div>
-
-									<!-- Benefits -->
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Benefits
-										</label>
-										<textarea
-											bind:value={option.benefits}
-											placeholder="What are the advantages of this option?"
-											disabled={loading}
-											rows="2"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										></textarea>
-									</div>
-
-									<!-- Disadvantages -->
-									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Disadvantages
-										</label>
-										<textarea
-											bind:value={option.disadvantages}
-											placeholder="What are the downsides of this option?"
-											disabled={loading}
-											rows="2"
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										></textarea>
-									</div>
-
-									<!-- Country -->
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Country
-										</label>
-										<input
-											type="text"
-											bind:value={option.country}
-											placeholder="e.g., Switzerland"
-											disabled={loading}
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-
-									<!-- Travel Time -->
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Travel Time (hours)
-										</label>
-										<input
-											type="number"
-											bind:value={option.travelTime}
-											placeholder="0"
-											disabled={loading}
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-
-									<!-- Flight Needed -->
-									<div class="flex items-center">
-										<label class="flex cursor-pointer items-center">
-											<input
-												type="checkbox"
-												bind:checked={option.flightNeeded}
-												disabled={loading}
-												class="h-4 w-4 cursor-pointer rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0"
-											/>
-											<span class="ml-3 text-sm font-medium text-gray-300">Flight needed</span>
-										</label>
-									</div>
-
-									<!-- Airbnb Price -->
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Airbnb Price (€)
-										</label>
-										<input
-											type="number"
-											step="0.01"
-											bind:value={option.airbnbPrice}
-											placeholder="0.00"
-											disabled={loading}
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-
-									<!-- Total Price -->
-									<div>
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Total Price Per Person (€)
-										</label>
-										<input
-											type="number"
-											step="0.01"
-											bind:value={option.totalPrice}
-											placeholder="0.00"
-											disabled={loading}
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
-										/>
-									</div>
-								</div>
-							</div>
-						{/each}
-					</div>
-
-					<button
-						type="button"
-						on:click={addOption}
-						disabled={loading}
-						class="mt-4 w-full rounded-xl border-2 border-dashed border-gray-600 bg-gray-700/30 px-4 py-3 text-sm font-semibold text-gray-300 transition-all duration-300 hover:border-blue-500 hover:bg-gray-700/50 hover:text-blue-400 disabled:opacity-50"
-					>
-						+ Add Another Option
-					</button>
-				</div>
-
-				<!-- Submit Button -->
-				<button
-					type="submit"
-					disabled={loading}
-					class="w-full rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-3 font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
-				>
-					{#if loading}
-						<span class="inline-flex items-center">
-							<svg
-								class="-ml-1 mr-3 h-5 w-5 animate-spin text-white"
-								xmlns="http://www.w3.org/2000/svg"
-								fill="none"
-								viewBox="0 0 24 24"
-							>
-								<circle
-									class="opacity-25"
-									cx="12"
-									cy="12"
-									r="10"
-									stroke="currentColor"
-									stroke-width="4"
-								></circle>
-								<path
-									class="opacity-75"
-									fill="currentColor"
-									d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-								></path>
-							</svg>
-							Creating Vote...
-						</span>
-					{:else}
-						Create Vote
-					{/if}
-				</button>
-			</form>
-		</div>
-	</div>
+	</form>
 </div>
-

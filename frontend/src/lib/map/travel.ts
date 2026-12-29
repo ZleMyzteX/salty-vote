@@ -20,16 +20,16 @@ export function hasRoute(location: OptionLocationDto): boolean {
   );
 }
 
-/** "🚗 512 km · 5 h 40 min", or null while there is no road route */
+/** "512 km · 5 h 40 min", or null while there is no road route */
 export function routeText(location: OptionLocationDto): string | null {
   if (!hasRoute(location)) return null;
-  return `🚗 ${formatDistance(location.routeDistanceKm!)} · ${formatDuration(
+  return `${formatDistance(location.routeDistanceKm!)} · ${formatDuration(
     location.routeDurationMinutes!
   )}`;
 }
 
 export function straightLineText(location: OptionLocationDto): string {
-  return `📏 ${formatDistance(location.straightLineKm)} straight line`;
+  return `${formatDistance(location.straightLineKm)} straight line`;
 }
 
 /** Why there is no driving time, for a tooltip next to the straight-line distance. */

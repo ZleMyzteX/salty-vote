@@ -11,6 +11,7 @@ import {
   VoteCollaboratorControllerApi,
   EnrichedVoteControllerApi,
   LocationControllerApi,
+  ListingCheckControllerApi,
 } from "../generated/apis";
 
 /**
@@ -75,6 +76,13 @@ export function getEnrichedVoteApi(): EnrichedVoteControllerApi {
  */
 export function getLocationApi(): LocationControllerApi {
   return new LocationControllerApi(getApiConfig());
+}
+
+/**
+ * Creates an instance of ListingCheckControllerApi
+ */
+export function getListingCheckApi(): ListingCheckControllerApi {
+  return new ListingCheckControllerApi(getApiConfig());
 }
 
 /**

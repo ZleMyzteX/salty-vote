@@ -5,6 +5,7 @@ import { test } from "node:test";
 // @ts-expect-error the project has no @types/node
 import assert from "node:assert/strict";
 import {
+  checkTarget,
   compareLinkDates,
   dateToIso,
   formatDateRange,
@@ -188,4 +189,41 @@ test("formats ranges without repeating month and year", () => {
     formatDateRange({ checkIn: "2027-12-28", checkOut: "2028-01-04" }),
     "28 Dec 2027 – 4 Jan 2028"
   );
+});
+
+test("links with the same listing, dates and guests have the same target", () => {
+  const target = checkTarget(`${DATED}&adults=4&children=2`);
+  for (const url of [
+    ` ${DATED}&children=2&adults=4&source=x#photos `,
+    "http://airbnb.de/de/rooms/plus/123/?adults=4&children=2&infants=0&pets=x&check_out=2027-07-10&check_in=2027-07-03",
+  ]) {
+    assert.equal(checkTarget(url), target, url);
+  }
+  for (const url of [
+    DATED,
+    `${DATED}&adults=2&children=4`,
+    `${DATED}&adults=4&children=2&pets=1`,
+    `${DATED}&adults=4&children=2`.replace("123", "124"),
+    `${DATED}&adults=4&children=2`.replace("07-10", "07-11"),
+  ]) {
+    assert.notEqual(checkTarget(url), null, url);
+    assert.notEqual(checkTarget(url), target, url);
+  }
+});
+
+test("only listings with dates have a target", () => {
+  const query = "?check_in=2027-07-03&check_out=2027-07-10";
+  for (const url of [
+    ROOM,
+    `${ROOM}?check_in=2027-07-03`,
+    `https://www.airbnb.com/s/Rome/homes${query}`,
+    `https://www.airbnb.com/rooms/${query}`,
+    `https://www.novasol.com/rooms/123${query}`,
+    "",
+  ]) {
+    assert.equal(checkTarget(url), null, url);
+  }
+  const share = checkTarget(`https://www.airbnb.com/l/abc${query}`);
+  assert.notEqual(share, null);
+  assert.notEqual(checkTarget(`https://www.airbnb.com/l/abd${query}`), share);
 });

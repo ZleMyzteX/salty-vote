@@ -559,6 +559,7 @@
 											submitLabel="Save option"
 											initial={optionToValues(option)}
 											savedLocation={option.location}
+											savedAvailability={option.availability}
 											{vacationDates}
 											submitting={updatingOption}
 											error={editOptionError}

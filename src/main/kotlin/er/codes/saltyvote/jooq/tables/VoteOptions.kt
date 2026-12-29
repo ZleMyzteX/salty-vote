@@ -8,10 +8,12 @@ import er.codes.saltyvote.jooq.Public
 import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS_PKEY
 import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS__VOTE_OPTIONS_CREATED_BY_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_OPTIONS__VOTE_OPTIONS_VOTE_ID_FKEY
+import er.codes.saltyvote.jooq.keys.VOTE_OPTION_AVAILABILITY__VOTE_OPTION_AVAILABILITY_VOTE_OPTION_ID_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_OPTION_EXTERNAL_DATA__VOTE_OPTION_EXTERNAL_DATA_VOTE_OPTION_ID_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_OPTION_LOCATION__VOTE_OPTION_LOCATION_VOTE_OPTION_ID_FKEY
 import er.codes.saltyvote.jooq.keys.VOTE_SUBMISSION_ENTRIES__VOTE_SUBMISSION_ENTRIES_OPTION_ID_FKEY
 import er.codes.saltyvote.jooq.tables.Users.UsersPath
+import er.codes.saltyvote.jooq.tables.VoteOptionAvailability.VoteOptionAvailabilityPath
 import er.codes.saltyvote.jooq.tables.VoteOptionExternalData.VoteOptionExternalDataPath
 import er.codes.saltyvote.jooq.tables.VoteOptionLocation.VoteOptionLocationPath
 import er.codes.saltyvote.jooq.tables.VoteSubmissionEntries.VoteSubmissionEntriesPath
@@ -164,6 +166,22 @@ open class VoteOptions(
      */
     fun votes(): VotesPath = votes
     val votes: VotesPath by lazy { VotesPath(this, VOTE_OPTIONS__VOTE_OPTIONS_VOTE_ID_FKEY, null) }
+
+    private lateinit var _voteOptionAvailability: VoteOptionAvailabilityPath
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.vote_option_availability</code> table
+     */
+    fun voteOptionAvailability(): VoteOptionAvailabilityPath {
+        if (!this::_voteOptionAvailability.isInitialized)
+            _voteOptionAvailability = VoteOptionAvailabilityPath(this, null, VOTE_OPTION_AVAILABILITY__VOTE_OPTION_AVAILABILITY_VOTE_OPTION_ID_FKEY.inverseKey)
+
+        return _voteOptionAvailability;
+    }
+
+    val voteOptionAvailability: VoteOptionAvailabilityPath
+        get(): VoteOptionAvailabilityPath = voteOptionAvailability()
 
     private lateinit var _voteOptionExternalData: VoteOptionExternalDataPath
 

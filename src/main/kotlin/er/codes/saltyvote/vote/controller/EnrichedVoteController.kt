@@ -95,13 +95,13 @@ class EnrichedVoteController(
 
     /**
      * Manually trigger the retry of failed scrapes
-     * This runs the same logic as the scheduled job
+     * This runs the same logic as the scheduled job, but does not wait until each scrape is due
      */
     @GetMapping("/retry-failed-scrapes")
     fun triggerRetryFailedScrapes(): ResponseEntity<Map<String, Any>> {
         log.info { "Manual retry of failed scrapes triggered via API endpoint" }
 
-        scrapeRetryScheduler.retryFailedScrapes()
+        scrapeRetryScheduler.retry(ignoreBackoff = true)
 
         return ResponseEntity.ok(
             mapOf(

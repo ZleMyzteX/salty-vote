@@ -71,6 +71,18 @@ export interface CreateAirbnbVoteDto {
     communityVote: boolean;
     /**
      * 
+     * @type {Date}
+     * @memberof CreateAirbnbVoteDto
+     */
+    vacationStart?: Date;
+    /**
+     * 
+     * @type {Date}
+     * @memberof CreateAirbnbVoteDto
+     */
+    vacationEnd?: Date;
+    /**
+     * 
      * @type {Array<AirbnbVoteOptionDto>}
      * @memberof CreateAirbnbVoteDto
      */
@@ -119,6 +131,8 @@ export function CreateAirbnbVoteDtoFromJSONTyped(json: any, ignoreDiscriminator:
         'allowAnonymousVote': json['allowAnonymousVote'],
         'done': json['done'],
         'communityVote': json['communityVote'],
+        'vacationStart': json['vacationStart'] == null ? undefined : (new Date(json['vacationStart'])),
+        'vacationEnd': json['vacationEnd'] == null ? undefined : (new Date(json['vacationEnd'])),
         'options': ((json['options'] as Array<any>).map(AirbnbVoteOptionDtoFromJSON)),
     };
 }
@@ -141,6 +155,8 @@ export function CreateAirbnbVoteDtoToJSONTyped(value?: CreateAirbnbVoteDto | nul
         'allowAnonymousVote': value['allowAnonymousVote'],
         'done': value['done'],
         'communityVote': value['communityVote'],
+        'vacationStart': value['vacationStart'] == null ? value['vacationStart'] : value['vacationStart'].toISOString().substring(0,10),
+        'vacationEnd': value['vacationEnd'] == null ? value['vacationEnd'] : value['vacationEnd'].toISOString().substring(0,10),
         'options': ((value['options'] as Array<any>).map(AirbnbVoteOptionDtoToJSON)),
     };
 }

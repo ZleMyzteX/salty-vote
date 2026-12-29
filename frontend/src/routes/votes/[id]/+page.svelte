@@ -4,7 +4,10 @@
 	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteCollaboratorApi, getUserApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
+	import DatesMismatchChip from '$lib/DatesMismatchChip.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
+	import { dateToIso, formatDateRange, isoToDate, toStayDates, vacationDatesError } from '$lib/listingDates';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import TravelChip from '$lib/map/TravelChip.svelte';
@@ -19,8 +22,22 @@
 	let vote: VoteWithEnrichedAirbnbOptionsDto | null = null;
 	let collaborators: CollaboratorDto[] = [];
 	let allUsers: UserDto[] = [];
+	$: vacationDates = toStayDates(dateToIso(vote?.vacationStart), dateToIso(vote?.vacationEnd));
 	let loading = true;
 	let error = '';
+
+	// Edit description state
+	let editingDescription = false;
+	let descriptionDraft = '';
+	let updatingDescription = false;
+	let descriptionError = '';
+
+	// Edit vacation dates state, as ISO days, empty when not set
+	let editingVacationDates = false;
+	let vacationStartDraft = '';
+	let vacationEndDraft = '';
+	let updatingVacationDates = false;
+	let vacationDatesSaveError = '';
 
 	// Collaborator management
 	let showAddCollaborator = false;
@@ -247,8 +264,92 @@
 			cancelEditOption();
 		} catch (err) {
 			editOptionError = await handleApiError(err);
+			// The link may be saved although the location was not; the old one would keep its old dot
+			await refreshOptions().catch(() => {});
 		} finally {
 			updatingOption = false;
+		}
+	}
+
+	function startEditDescription() {
+		descriptionDraft = vote?.description ?? '';
+		descriptionError = '';
+		editingDescription = true;
+	}
+
+	function cancelEditDescription() {
+		editingDescription = false;
+		descriptionError = '';
+	}
+
+	async function handleUpdateDescription() {
+		if (!vote) return;
+
+		updatingDescription = true;
+		descriptionError = '';
+
+		try {
+			const description = descriptionDraft.trim() || undefined;
+			await getVoteApi().updateAirbnbVote({
+				voteId,
+				createAirbnbVoteDto: {
+					title: vote.title,
+					description,
+					voteType: vote.voteType,
+					allowMultiVote: vote.allowMultiVote,
+					allowAnonymousVote: vote.allowAnonymousVote,
+					communityVote: vote.communityVote,
+					done: vote.done,
+					// Ignored on update, options have their own endpoints
+					options: []
+				}
+			});
+			vote.description = description;
+			cancelEditDescription();
+		} catch (err) {
+			descriptionError = await handleApiError(err);
+		} finally {
+			updatingDescription = false;
+		}
+	}
+
+	function startEditVacationDates() {
+		vacationStartDraft = vacationDates?.checkIn ?? '';
+		vacationEndDraft = vacationDates?.checkOut ?? '';
+		vacationDatesSaveError = '';
+		editingVacationDates = true;
+	}
+
+	function cancelEditVacationDates() {
+		editingVacationDates = false;
+		vacationDatesSaveError = '';
+	}
+
+	function clearVacationDatesDraft() {
+		vacationStartDraft = '';
+		vacationEndDraft = '';
+	}
+
+	async function handleUpdateVacationDates() {
+		if (!vote) return;
+
+		vacationDatesSaveError = vacationDatesError(vacationStartDraft, vacationEndDraft) ?? '';
+		if (vacationDatesSaveError) return;
+
+		updatingVacationDates = true;
+
+		try {
+			// Both missing clears the dates
+			const vacationStart = isoToDate(vacationStartDraft) ?? undefined;
+			const vacationEnd = isoToDate(vacationEndDraft) ?? undefined;
+			await getVoteApi().updateVacationDates({ voteId, vacationDatesDto: { vacationStart, vacationEnd } });
+			vote.vacationStart = vacationStart;
+			vote.vacationEnd = vacationEnd;
+			cancelEditVacationDates();
+		} catch (err) {
+			vacationDatesSaveError = await handleApiError(err);
+		} finally {
+			updatingVacationDates = false;
 		}
 	}
 
@@ -259,6 +360,8 @@
 			const voteApi = getVoteApi();
 			await voteApi.markVoteAsDone({ voteId, done: !vote.done });
 			vote.done = !vote.done;
+			// The server decides about the availability dots, and a done vote has none
+			await refreshOptions();
 		} catch (err) {
 			alert(await handleApiError(err));
 		}
@@ -316,8 +419,8 @@
 			</div>
 		{:else if vote}
 			<!-- Header -->
-			<div class="mb-8 flex items-start justify-between">
-				<div class="flex-1">
+			<div class="mb-8 flex flex-col-reverse gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-0">
+				<div class="min-w-0 sm:flex-1">
 					<div class="flex items-center gap-3">
 						<h1 class="bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-3xl font-extrabold text-transparent">{vote.title}</h1>
 						{#if vote.done}
@@ -336,8 +439,119 @@
 							</span>
 						{/if}
 					</div>
-					{#if vote.description}
-						<p class="mt-2 text-gray-300">{vote.description}</p>
+					{#if editingDescription}
+						<div class="mt-3 mr-4 rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
+							{#if descriptionError}
+								<div class="mb-3 rounded-lg border border-red-800 bg-red-900/20 p-2 text-sm text-red-400">
+									{descriptionError}
+								</div>
+							{/if}
+							<label for="description" class="mb-2 block text-sm font-semibold text-gray-300">
+								Description (optional)
+							</label>
+							<textarea
+								id="description"
+								bind:value={descriptionDraft}
+								placeholder="Add more details about this vote..."
+								disabled={updatingDescription}
+								rows="3"
+								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+							></textarea>
+							<div class="mt-3 flex gap-2">
+								<button
+									on:click={handleUpdateDescription}
+									disabled={updatingDescription}
+									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
+								>
+									{updatingDescription ? 'Saving...' : 'Save'}
+								</button>
+								<button
+									on:click={cancelEditDescription}
+									disabled={updatingDescription}
+									class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
+								>
+									Cancel
+								</button>
+							</div>
+						</div>
+					{:else}
+						{#if vote.description}
+							<p class="mt-2 text-gray-300">{vote.description}</p>
+						{/if}
+						{#if vote.isCreator}
+							<button on:click={startEditDescription} class="mt-1 text-sm text-blue-400 hover:text-blue-300">
+								{vote.description ? '✏️ Edit description' : '+ Add description'}
+							</button>
+						{/if}
+					{/if}
+					{#if editingVacationDates}
+						<div class="mt-3 mr-4 rounded-xl border-2 border-blue-600 bg-gradient-to-br from-blue-700/30 to-blue-800/30 p-4 backdrop-blur-sm">
+							{#if vacationDatesSaveError}
+								<div class="mb-3 rounded-lg border border-red-800 bg-red-900/20 p-2 text-sm text-red-400">
+									{vacationDatesSaveError}
+								</div>
+							{/if}
+							<fieldset class="min-w-0">
+								<legend class="mb-2 block text-sm font-semibold text-gray-300">Vacation dates (optional)</legend>
+								<div class="grid gap-4 sm:grid-cols-2">
+									<div>
+										<label for="vacationStart" class="mb-1 block text-xs text-gray-400">From</label>
+										<input
+											id="vacationStart"
+											type="date"
+											bind:value={vacationStartDraft}
+											disabled={updatingVacationDates}
+											class="w-full min-w-0 rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+										/>
+									</div>
+									<div>
+										<label for="vacationEnd" class="mb-1 block text-xs text-gray-400">To</label>
+										<input
+											id="vacationEnd"
+											type="date"
+											bind:value={vacationEndDraft}
+											disabled={updatingVacationDates}
+											class="w-full min-w-0 rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+										/>
+									</div>
+								</div>
+							</fieldset>
+							{#if vacationStartDraft || vacationEndDraft}
+								<button
+									type="button"
+									on:click={clearVacationDatesDraft}
+									disabled={updatingVacationDates}
+									class="mt-2 text-sm text-blue-400 hover:text-blue-300 disabled:opacity-50"
+								>
+									Clear dates
+								</button>
+							{/if}
+							<div class="mt-3 flex gap-2">
+								<button
+									on:click={handleUpdateVacationDates}
+									disabled={updatingVacationDates}
+									class="rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-sm font-bold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:shadow-blue-500/50 disabled:opacity-50 disabled:hover:scale-100"
+								>
+									{updatingVacationDates ? 'Saving...' : 'Save'}
+								</button>
+								<button
+									on:click={cancelEditVacationDates}
+									disabled={updatingVacationDates}
+									class="rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-all duration-300 hover:border-gray-500 hover:bg-gray-600/50 disabled:opacity-50"
+								>
+									Cancel
+								</button>
+							</div>
+						</div>
+					{:else}
+						{#if vacationDates}
+							<p class="mt-2 text-gray-300">🗓️ Vacation dates: {formatDateRange(vacationDates)}</p>
+						{/if}
+						{#if vote.isCreator}
+							<button on:click={startEditVacationDates} class="mt-1 block text-left text-sm text-blue-400 hover:text-blue-300">
+								{vacationDates ? '✏️ Edit vacation dates' : '+ Add vacation dates'}
+							</button>
+						{/if}
 					{/if}
 					<div class="mt-3 flex flex-wrap gap-2 text-sm">
 						<span class="rounded-lg bg-gray-700/50 px-3 py-1.5 font-medium text-gray-300">
@@ -401,6 +615,7 @@
 								<OptionForm
 									title="Add New Option"
 									submitLabel="Add Option"
+									{vacationDates}
 									submitting={addingOption}
 									error={optionError}
 									onSubmit={handleAddOption}
@@ -418,6 +633,7 @@
 											submitLabel="Update Option"
 											initial={optionToValues(option)}
 											savedLocation={option.location}
+											{vacationDates}
 											submitting={updatingOption}
 											error={editOptionError}
 											onSubmit={handleUpdateOption}
@@ -428,13 +644,15 @@
 									<!-- Display Option -->
 									<div id="option-{option.id}" class="rounded-xl border-2 p-4 backdrop-blur-sm transition-all duration-300 {selectedOptionId === option.id ? 'ring-4 ring-green-500' : ''} {option.isMine ? 'border-emerald-500 bg-gradient-to-br from-emerald-900/30 to-gray-800/40 hover:border-emerald-400' : 'border-gray-600 bg-gradient-to-br from-gray-700/40 to-gray-800/40 hover:border-gray-500'}">
 										<div class="flex items-start justify-between">
-											<div class="flex-1">
+											<div class="min-w-0 flex-1">
 												<div class="flex flex-wrap items-center gap-2">
-													<h3 class="text-lg font-semibold text-white">{option.label}</h3>
+													<h3 class="min-w-0 break-words text-lg font-semibold text-white">{option.label}</h3>
+													<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
 													{#if option.isMine}
 														<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
 													{/if}
 												</div>
+												<DatesMismatchChip link={option.data?.airbnbLink} {vacationDates} />
 												{#if option.createdByUsername}
 													<p class="text-xs text-gray-400">added by {option.createdByUsername}</p>
 												{/if}

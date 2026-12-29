@@ -7,6 +7,7 @@ package er.codes.saltyvote.jooq.tables.pojos
 import er.codes.saltyvote.jooq.enums.VoteType
 
 import java.io.Serializable
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -26,7 +27,9 @@ data class Votes(
     var done: Boolean? = null,
     var createdAt: OffsetDateTime? = null,
     var updatedAt: OffsetDateTime? = null,
-    var community: Boolean? = null
+    var community: Boolean? = null,
+    var vacationStart: LocalDate? = null,
+    var vacationEnd: LocalDate? = null
 ): Serializable {
 
 
@@ -104,6 +107,18 @@ data class Votes(
         }
         else if (this.community != o.community)
             return false
+        if (this.vacationStart == null) {
+            if (o.vacationStart != null)
+                return false
+        }
+        else if (this.vacationStart != o.vacationStart)
+            return false
+        if (this.vacationEnd == null) {
+            if (o.vacationEnd != null)
+                return false
+        }
+        else if (this.vacationEnd != o.vacationEnd)
+            return false
         return true
     }
 
@@ -121,6 +136,8 @@ data class Votes(
         result = prime * result + (if (this.createdAt == null) 0 else this.createdAt.hashCode())
         result = prime * result + (if (this.updatedAt == null) 0 else this.updatedAt.hashCode())
         result = prime * result + (if (this.community == null) 0 else this.community.hashCode())
+        result = prime * result + (if (this.vacationStart == null) 0 else this.vacationStart.hashCode())
+        result = prime * result + (if (this.vacationEnd == null) 0 else this.vacationEnd.hashCode())
         return result
     }
 
@@ -138,6 +155,8 @@ data class Votes(
         sb.append(", ").append(createdAt)
         sb.append(", ").append(updatedAt)
         sb.append(", ").append(community)
+        sb.append(", ").append(vacationStart)
+        sb.append(", ").append(vacationEnd)
 
         sb.append(")")
         return sb.toString()

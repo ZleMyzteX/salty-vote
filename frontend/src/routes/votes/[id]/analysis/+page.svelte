@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { getVoteSubmissionApi, getEnrichedVoteApi, handleApiError } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
 	import type { VoteDetailedResultsDto, VoteWithEnrichedAirbnbOptionsDto } from '../../../../generated/models';
 
 	// Get vote ID from URL
@@ -477,6 +478,7 @@
 											<div class="flex-1 min-w-0">
 												<div class="flex items-center gap-2 flex-wrap mb-2">
 													<h3 class="text-base sm:text-lg font-bold text-white break-words">{metric.label}</h3>
+													<ListingStatusDot availability={option?.availability} link={option?.data?.airbnbLink} />
 													{#if metric.condorcet}
 														<span class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-green-500 to-green-600 px-2 py-0.5 text-xs font-bold text-white shadow-md" title="Condorcet Winner: Beats all other options in head-to-head comparisons">
 															👑 Condorcet

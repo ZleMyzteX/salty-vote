@@ -8,6 +8,7 @@ import er.codes.saltyvote.jooq.tables.History
 import er.codes.saltyvote.jooq.tables.LocalPictureStore
 import er.codes.saltyvote.jooq.tables.Users
 import er.codes.saltyvote.jooq.tables.VoteCollaborators
+import er.codes.saltyvote.jooq.tables.VoteOptionAvailability
 import er.codes.saltyvote.jooq.tables.VoteOptionExternalData
 import er.codes.saltyvote.jooq.tables.VoteOptionLocation
 import er.codes.saltyvote.jooq.tables.VoteOptions
@@ -57,6 +58,11 @@ open class Public : SchemaImpl(DSL.name("public"), DefaultCatalog.DEFAULT_CATALO
     val VOTE_COLLABORATORS: VoteCollaborators get() = VoteCollaborators.VOTE_COLLABORATORS
 
     /**
+     * The table <code>public.vote_option_availability</code>.
+     */
+    val VOTE_OPTION_AVAILABILITY: VoteOptionAvailability get() = VoteOptionAvailability.VOTE_OPTION_AVAILABILITY
+
+    /**
      * The table <code>public.vote_option_external_data</code>.
      */
     val VOTE_OPTION_EXTERNAL_DATA: VoteOptionExternalData get() = VoteOptionExternalData.VOTE_OPTION_EXTERNAL_DATA
@@ -93,6 +99,7 @@ open class Public : SchemaImpl(DSL.name("public"), DefaultCatalog.DEFAULT_CATALO
         LocalPictureStore.LOCAL_PICTURE_STORE,
         Users.USERS,
         VoteCollaborators.VOTE_COLLABORATORS,
+        VoteOptionAvailability.VOTE_OPTION_AVAILABILITY,
         VoteOptionExternalData.VOTE_OPTION_EXTERNAL_DATA,
         VoteOptionLocation.VOTE_OPTION_LOCATION,
         VoteOptions.VOTE_OPTIONS,

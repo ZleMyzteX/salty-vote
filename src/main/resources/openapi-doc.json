@@ -219,6 +219,41 @@
                 }
             }
         },
+        "/api/v1/votes/airbnb/{voteId}/vacation-dates": {
+            "put": {
+                "tags": [
+                    "vote-creation-controller"
+                ],
+                "operationId": "updateVacationDates",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/VacationDatesDto"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {}
+                    }
+                }
+            }
+        },
         "/api/v1/votes/airbnb/{voteId}/options/{optionId}": {
             "put": {
                 "tags": [
@@ -1246,6 +1281,14 @@
                     "communityVote": {
                         "type": "boolean"
                     },
+                    "vacationStart": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "vacationEnd": {
+                        "type": "string",
+                        "format": "date"
+                    },
                     "options": {
                         "type": "array",
                         "items": {
@@ -1262,6 +1305,19 @@
                     "title",
                     "voteType"
                 ]
+            },
+            "VacationDatesDto": {
+                "type": "object",
+                "properties": {
+                    "vacationStart": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "vacationEnd": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                }
             },
             "UpdateVoteOptionDto": {
                 "type": "object",
@@ -1763,6 +1819,9 @@
                     },
                     "location": {
                         "$ref": "#/components/schemas/OptionLocationDto"
+                    },
+                    "availability": {
+                        "$ref": "#/components/schemas/OptionAvailabilityDto"
                     }
                 },
                 "required": [
@@ -1770,6 +1829,30 @@
                     "id",
                     "isMine",
                     "label"
+                ]
+            },
+            "OptionAvailabilityDto": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "FREE",
+                            "LISTED",
+                            "BOOKED",
+                            "NOT_BOOKABLE",
+                            "GONE",
+                            "UNREACHABLE"
+                        ]
+                    },
+                    "checkedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "checkedAt",
+                    "status"
                 ]
             },
             "VoteWithEnrichedAirbnbOptionsDto": {
@@ -1812,6 +1895,14 @@
                     },
                     "canAddOptions": {
                         "type": "boolean"
+                    },
+                    "vacationStart": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "vacationEnd": {
+                        "type": "string",
+                        "format": "date"
                     },
                     "options": {
                         "type": "array",

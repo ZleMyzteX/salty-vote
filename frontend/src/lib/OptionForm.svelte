@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { emptyOptionValues, inputClass, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
+	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
+	import type { StayDates } from '$lib/listingDates';
 	import LocationEditor from '$lib/map/LocationEditor.svelte';
 	import { countryName, routeHours } from '$lib/map/travel';
 	import type { OptionLocationDto } from '../generated/models';
@@ -13,6 +15,8 @@
 	export let onCancel: (() => void) | null = null;
 	// The saved location with its computed route, for the "use estimate" buttons
 	export let savedLocation: OptionLocationDto | undefined = undefined;
+	// The vote's vacation dates, to compare them with the dates in the link
+	export let vacationDates: StayDates | null = null;
 
 	// Local copy so cancelling never mutates the caller's data
 	let values: OptionFormValues = { ...initial };
@@ -56,8 +60,16 @@
 		</div>
 
 		<div class="md:col-span-2">
-			<label class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Link *</label>
-			<input type="url" bind:value={values.airbnbLink} placeholder="https://www.airbnb.com/..." class={inputClass} />
+			<label class="block">
+				<span class="mb-2 block text-sm font-semibold text-gray-300">Airbnb Link *</span>
+				<input type="url" bind:value={values.airbnbLink} placeholder="https://www.airbnb.com/..." class={inputClass} />
+			</label>
+			<LinkDatesHint
+				link={values.airbnbLink}
+				{vacationDates}
+				disabled={submitting}
+				onLinkChange={(link) => (values.airbnbLink = link)}
+			/>
 		</div>
 
 		<div class="md:col-span-2">

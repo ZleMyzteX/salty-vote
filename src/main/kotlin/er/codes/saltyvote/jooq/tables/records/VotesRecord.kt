@@ -7,6 +7,7 @@ package er.codes.saltyvote.jooq.tables.records
 import er.codes.saltyvote.jooq.enums.VoteType
 import er.codes.saltyvote.jooq.tables.Votes
 
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -64,6 +65,14 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
         set(value): Unit = set(10, value)
         get(): Boolean? = get(10) as Boolean?
 
+    open var vacationStart: LocalDate?
+        set(value): Unit = set(11, value)
+        get(): LocalDate? = get(11) as LocalDate?
+
+    open var vacationEnd: LocalDate?
+        set(value): Unit = set(12, value)
+        get(): LocalDate? = get(12) as LocalDate?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -73,7 +82,7 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
     /**
      * Create a detached, initialised VotesRecord
      */
-    constructor(id: Long? = null, title: String? = null, description: String? = null, creatorId: UUID? = null, voteType: VoteType? = null, allowMulti: Boolean? = null, allowAnonymous: Boolean? = null, done: Boolean? = null, createdAt: OffsetDateTime? = null, updatedAt: OffsetDateTime? = null, community: Boolean? = null): this() {
+    constructor(id: Long? = null, title: String? = null, description: String? = null, creatorId: UUID? = null, voteType: VoteType? = null, allowMulti: Boolean? = null, allowAnonymous: Boolean? = null, done: Boolean? = null, createdAt: OffsetDateTime? = null, updatedAt: OffsetDateTime? = null, community: Boolean? = null, vacationStart: LocalDate? = null, vacationEnd: LocalDate? = null): this() {
         this.id = id
         this.title = title
         this.description = description
@@ -85,6 +94,8 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
         this.createdAt = createdAt
         this.updatedAt = updatedAt
         this.community = community
+        this.vacationStart = vacationStart
+        this.vacationEnd = vacationEnd
         resetTouchedOnNotNull()
     }
 
@@ -104,6 +115,8 @@ open class VotesRecord() : UpdatableRecordImpl<VotesRecord>(Votes.VOTES) {
             this.createdAt = value.createdAt
             this.updatedAt = value.updatedAt
             this.community = value.community
+            this.vacationStart = value.vacationStart
+            this.vacationEnd = value.vacationEnd
             resetTouchedOnNotNull()
         }
     }

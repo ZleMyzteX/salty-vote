@@ -3,6 +3,7 @@ package er.codes.saltyvote.vote.controller
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionDto
 import er.codes.saltyvote.vote.model.CreateAirbnbVoteDto
 import er.codes.saltyvote.vote.model.UpdateVoteOptionDto
+import er.codes.saltyvote.vote.model.VacationDatesDto
 import er.codes.saltyvote.vote.model.VoteListDto
 import er.codes.saltyvote.vote.model.VoteListWithRelationshipDto
 import er.codes.saltyvote.vote.model.VoteWithAirbnbOptionsDto
@@ -49,6 +50,18 @@ class VoteCreationController(
         @RequestBody req: CreateAirbnbVoteDto,
     ): ResponseEntity<Unit> {
         voteManagementService.updateVote(voteId, req)
+        return ResponseEntity.ok().build()
+    }
+
+    /**
+     * Set the dates of the trip, or clear them by sending none
+     */
+    @PutMapping("/{voteId}/vacation-dates")
+    fun updateVacationDates(
+        @PathVariable voteId: Long,
+        @RequestBody req: VacationDatesDto,
+    ): ResponseEntity<Unit> {
+        voteManagementService.updateVacationDates(voteId, req)
         return ResponseEntity.ok().build()
     }
 

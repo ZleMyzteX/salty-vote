@@ -2,6 +2,8 @@ package er.codes.saltyvote.scrape.scrapers
 
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import java.time.LocalDate
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -57,5 +59,45 @@ class AirbnbUrlTest {
     fun `foreign links are not airbnb links`(url: String) {
         assertFalse(AirbnbUrl.isAirbnb(url))
         assertNull(AirbnbUrl.toListingUrl(url))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "https://www.airbnb.co.uk/rooms/123?s=76&check_in=2027-07-03&adults=10&check_out=2027-07-10",
+            "https://airbnb.de/rooms/123/?check_out=2027-07-10&check_in=2027-07-03#photos",
+            "https://www.airbnb.com/l/AbC123?check_in=2027%2D07%2D03&check_out=2027-07-10",
+        ],
+    )
+    fun `reads the dates of a stay`(url: String) {
+        assertEquals(StayDates(LocalDate.parse("2027-07-03"), LocalDate.parse("2027-07-10")), AirbnbUrl.stayDates(url))
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "https://www.airbnb.com/rooms/123",
+            "https://www.airbnb.com/rooms/123?check_in=2027-07-03",
+            "https://www.airbnb.com/rooms/123?check_out=2027-07-10",
+            "https://www.airbnb.com/rooms/123?check_in=&check_out=2027-07-10",
+            "https://www.airbnb.com/rooms/123?check_in&check_out",
+            "https://www.airbnb.com/rooms/123?check_in=2027-07-10&check_out=2027-07-03",
+            "https://www.airbnb.com/rooms/123?check_in=2027-07-03&check_out=2027-07-03",
+            "https://www.airbnb.com/rooms/123?check_in=2027-02-30&check_out=2027-07-03",
+            "https://www.airbnb.com/rooms/123?check_in=2027-07-03&check_out=%2B12027-07-03",
+            "https://www.airbnb.com/rooms/123?xcheck_in=2027-07-03&check_out=2027-07-10",
+            "https://airbnb.evil.com/rooms/123?check_in=2027-07-03&check_out=2027-07-10",
+            "not a url",
+        ],
+    )
+    fun `anything but a valid pair counts as no dates`(url: String) {
+        assertNull(AirbnbUrl.stayDates(url))
+    }
+
+    @Test
+    fun `only room links contain the listing id`() {
+        assertEquals("123", AirbnbUrl.roomId("https://www.airbnb.de/rooms/plus/123?s=76"))
+        assertNull(AirbnbUrl.roomId("https://www.airbnb.com/h/my-house"))
+        assertNull(AirbnbUrl.roomId("https://airbnb.evil.com/rooms/123"))
     }
 }

@@ -4,7 +4,10 @@
 	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteSubmissionApi, handleApiError, optionPictureUrl } from '$lib/apiHelpers';
 	import AirbnbExternalData from '$lib/AirbnbExternalData.svelte';
+	import ListingStatusDot from '$lib/ListingStatusDot.svelte';
+	import DatesMismatchChip from '$lib/DatesMismatchChip.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
+	import { dateToIso, formatDateRange, toStayDates } from '$lib/listingDates';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import TravelChip from '$lib/map/TravelChip.svelte';
@@ -16,6 +19,7 @@
 
 	// State
 	let vote: VoteWithEnrichedAirbnbOptionsDto | null = null;
+	$: vacationDates = toStayDates(dateToIso(vote?.vacationStart), dateToIso(vote?.vacationEnd));
 	let loading = true;
 	let error = '';
 	let submitting = false;
@@ -255,6 +259,8 @@
 			cancelEditEntry();
 		} catch (err) {
 			editEntryError = await handleApiError(err);
+			// The link may be saved although the location was not; the old one would keep its old dot
+			await refreshOptions().catch(() => {});
 		} finally {
 			updatingEntry = false;
 		}
@@ -582,6 +588,9 @@
 				{#if vote.description}
 					<p class="mt-2 text-sm sm:text-base text-gray-300">{vote.description}</p>
 				{/if}
+				{#if vacationDates}
+					<p class="mt-2 text-sm sm:text-base text-gray-300">🗓️ Vacation dates: {formatDateRange(vacationDates)}</p>
+				{/if}
 
 				<div class="mt-3 sm:mt-4 flex flex-wrap gap-2 text-xs sm:text-sm">
 					<span class="rounded-lg bg-gray-700/50 px-2.5 sm:px-3 py-1.5 font-medium text-gray-300">
@@ -624,6 +633,7 @@
 								<OptionForm
 									title="Add your entry"
 									submitLabel="Add Entry"
+									{vacationDates}
 									submitting={addingEntry}
 									error={addEntryError}
 									onSubmit={handleAddEntry}
@@ -743,6 +753,7 @@
 												submitLabel="Save"
 												initial={optionToValues(option)}
 												savedLocation={option.location}
+												{vacationDates}
 												submitting={updatingEntry}
 												error={editEntryError}
 												onSubmit={handleUpdateEntry}
@@ -751,6 +762,7 @@
 										{:else}
 										<div class="flex items-start gap-2 flex-wrap mb-1">
 											<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
+											<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
 											{#if option.isMine}
 												<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white shadow-md">
 													Your entry
@@ -779,6 +791,7 @@
 												</span>
 											{/if}
 										</div>
+										<DatesMismatchChip link={option.data?.airbnbLink} {vacationDates} />
 										{#if option.createdByUsername}
 											<p class="mb-1 text-xs text-gray-400">added by {option.createdByUsername}</p>
 										{/if}
@@ -881,10 +894,12 @@
 									<div class="flex-1 min-w-0">
 										<div class="flex items-start gap-2 flex-wrap">
 											<h3 class="text-base sm:text-lg font-semibold text-white break-words">{option.label}</h3>
+											<ListingStatusDot availability={option.availability} link={option.data?.airbnbLink} />
 											{#if option.isMine}
 												<span class="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">Your entry</span>
 											{/if}
 										</div>
+										<DatesMismatchChip link={option.data?.airbnbLink} {vacationDates} />
 										{#if option.createdByUsername}
 											<p class="text-xs text-gray-400">added by {option.createdByUsername}</p>
 										{/if}

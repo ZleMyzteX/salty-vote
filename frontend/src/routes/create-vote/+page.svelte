@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
+	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
+	import { isoToDate, toStayDates, vacationDatesError, type StayDates } from '$lib/listingDates';
 	import type { CreateAirbnbVoteDto, AirbnbVoteOptionDto } from '../../generated/models';
 
 	// Vote option interface
@@ -20,6 +22,9 @@
 	// Form state
 	let title = '';
 	let description = '';
+	// ISO days, empty when not set
+	let vacationStart = '';
+	let vacationEnd = '';
 	let voteType: 'RANKING';
 	let allowMultiVote = false;
 	let allowAnonymousVote = false;
@@ -33,6 +38,14 @@
 	let error = '';
 	let success = false;
 	let createdVoteId: number | null = null;
+
+	// Null while the dates are incomplete, so the link hints ignore them until then
+	$: vacationDates = toStayDates(vacationStart, vacationEnd);
+
+	function useAsVacationDates(dates: StayDates) {
+		vacationStart = dates.checkIn;
+		vacationEnd = dates.checkOut;
+	}
 
 	function createEmptyOption(): VoteOption {
 		return {
@@ -65,6 +78,12 @@
 
 		if (!title.trim()) {
 			error = 'Title is required';
+			return false;
+		}
+
+		const datesError = vacationDatesError(vacationStart, vacationEnd);
+		if (datesError) {
+			error = datesError;
 			return false;
 		}
 
@@ -133,6 +152,8 @@
 			const voteCreation: CreateAirbnbVoteDto = {
 				title: title.trim(),
 				description: description.trim() || undefined,
+				vacationStart: isoToDate(vacationStart) ?? undefined,
+				vacationEnd: isoToDate(vacationEnd) ?? undefined,
 				voteType,
 				allowMultiVote,
 				allowAnonymousVote,
@@ -236,6 +257,33 @@
 					></textarea>
 				</div>
 
+				<!-- Vacation dates -->
+				<fieldset>
+					<legend class="mb-2 block text-sm font-semibold text-gray-300">Vacation dates (optional)</legend>
+					<div class="grid gap-4 sm:grid-cols-2">
+						<div>
+							<label for="vacationStart" class="mb-1 block text-xs text-gray-400">From</label>
+							<input
+								id="vacationStart"
+								type="date"
+								bind:value={vacationStart}
+								disabled={loading}
+								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+							/>
+						</div>
+						<div>
+							<label for="vacationEnd" class="mb-1 block text-xs text-gray-400">To</label>
+							<input
+								id="vacationEnd"
+								type="date"
+								bind:value={vacationEnd}
+								disabled={loading}
+								class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-3 text-white transition-all [color-scheme:dark] focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+							/>
+						</div>
+					</div>
+				</fieldset>
+
 				<div class="grid gap-6 md:grid-cols-2">
 					<!-- Vote Type -->
 					<div>
@@ -312,15 +360,24 @@
 
 									<!-- Airbnb Link -->
 									<div class="md:col-span-2">
-										<label class="mb-2 block text-sm font-semibold text-gray-300">
-											Airbnb Link *
+										<label class="block">
+											<span class="mb-2 block text-sm font-semibold text-gray-300">
+												Airbnb Link *
+											</span>
+											<input
+												type="url"
+												bind:value={option.airbnbLink}
+												placeholder="https://www.airbnb.com/..."
+												disabled={loading}
+												class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+											/>
 										</label>
-										<input
-											type="url"
-											bind:value={option.airbnbLink}
-											placeholder="https://www.airbnb.com/..."
+										<LinkDatesHint
+											link={option.airbnbLink}
+											{vacationDates}
 											disabled={loading}
-											class="w-full rounded-xl border-2 border-gray-600 bg-gray-700/50 px-4 py-2 text-white placeholder-gray-400 transition-all focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 disabled:opacity-50"
+											onLinkChange={(link) => (options[index].airbnbLink = link)}
+											onUseAsVacationDates={useAsVacationDates}
 										/>
 									</div>
 

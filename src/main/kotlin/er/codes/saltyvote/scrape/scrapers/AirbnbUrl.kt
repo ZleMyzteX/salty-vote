@@ -1,6 +1,14 @@
 package er.codes.saltyvote.scrape.scrapers
 
 import java.net.URI
+import java.net.URLDecoder
+import java.time.LocalDate
+
+/** The dates of a stay, [checkOut] is always after [checkIn] */
+data class StayDates(
+    val checkIn: LocalDate,
+    val checkOut: LocalDate,
+)
 
 /**
  * Recognises Airbnb links of every country domain (airbnb.com, airbnb.co.uk, airbnb.com.au, airbnb.de, ...).
@@ -8,6 +16,9 @@ import java.net.URI
 object AirbnbUrl {
     private val HOST = Regex("""(?:[a-z0-9-]+\.)?airbnb\.(?:com|cat|[a-z]{2}|com?\.[a-z]{2})""")
     private val ROOM_PATH = Regex("""/(?:[a-z-]+/)?rooms/(?:plus/|luxury/)?(\d+)/?""")
+
+    // Stricter than LocalDate.parse, which also accepts years like +12027
+    private val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
     // App share links (/l/abc) and custom host links (/h/my-house), both lead to a listing
     private val ALIAS_PATH = Regex("""/[lh]/[^/]+/?""")
@@ -22,10 +33,34 @@ object AirbnbUrl {
         val uri = parse(url) ?: return null
         val path = uri.path.orEmpty()
 
-        ROOM_PATH.matchEntire(path)?.let { return "https://www.airbnb.com/rooms/${it.groupValues[1]}" }
+        roomId(uri)?.let { return "https://www.airbnb.com/rooms/$it" }
 
         return if (ALIAS_PATH.matches(path)) "https://${uri.host}${uri.rawPath}" else null
     }
+
+    /** The listing's id, or null for all other links, including share links */
+    fun roomId(url: String): String? = parse(url)?.let(::roomId)
+
+    /** The dates in the link, or null if they are not a valid pair of arrival and later departure */
+    fun stayDates(url: String): StayDates? {
+        val query = parse(url)?.rawQuery ?: return null
+        val checkIn = date(query, "check_in") ?: return null
+        val checkOut = date(query, "check_out") ?: return null
+        return if (checkOut > checkIn) StayDates(checkIn, checkOut) else null
+    }
+
+    private fun roomId(uri: URI): String? = ROOM_PATH.matchEntire(uri.path.orEmpty())?.groupValues?.get(1)
+
+    private fun date(
+        rawQuery: String,
+        parameter: String,
+    ): LocalDate? =
+        rawQuery
+            .split('&')
+            .firstOrNull { it.substringBefore('=') == parameter }
+            ?.let { URLDecoder.decode(it.substringAfter('=', ""), Charsets.UTF_8) }
+            ?.takeIf(ISO_DATE::matches)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     private fun parse(url: String): URI? =
         runCatching { URI(url.trim()) }

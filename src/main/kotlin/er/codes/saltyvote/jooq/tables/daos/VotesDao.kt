@@ -9,6 +9,7 @@ import er.codes.saltyvote.jooq.enums.VoteType
 import er.codes.saltyvote.jooq.tables.Votes
 import er.codes.saltyvote.jooq.tables.records.VotesRecord
 
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -157,4 +158,26 @@ open class VotesDao(configuration: Configuration?) : AbstractSpringDAOImpl<Votes
      * Fetch records that have <code>community IN (values)</code>
      */
     fun fetchByCommunity(vararg values: Boolean): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetch(Votes.VOTES.COMMUNITY, *values.toTypedArray())
+
+    /**
+     * Fetch records that have <code>vacation_start BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfVacationStart(lowerInclusive: LocalDate?, upperInclusive: LocalDate?): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetchRange(Votes.VOTES.VACATION_START, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>vacation_start IN (values)</code>
+     */
+    fun fetchByVacationStart(vararg values: LocalDate): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetch(Votes.VOTES.VACATION_START, *values)
+
+    /**
+     * Fetch records that have <code>vacation_end BETWEEN lowerInclusive AND
+     * upperInclusive</code>
+     */
+    fun fetchRangeOfVacationEnd(lowerInclusive: LocalDate?, upperInclusive: LocalDate?): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetchRange(Votes.VOTES.VACATION_END, lowerInclusive, upperInclusive)
+
+    /**
+     * Fetch records that have <code>vacation_end IN (values)</code>
+     */
+    fun fetchByVacationEnd(vararg values: LocalDate): List<er.codes.saltyvote.jooq.tables.pojos.Votes> = fetch(Votes.VOTES.VACATION_END, *values)
 }

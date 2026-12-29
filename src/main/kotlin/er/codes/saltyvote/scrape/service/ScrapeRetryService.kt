@@ -5,12 +5,20 @@ import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.scrape.model.FailedScrapeEvent
 import er.codes.saltyvote.scrape.model.FailureType
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
+import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
 import er.codes.saltyvote.vote.model.getAirbnbLink
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
-import java.time.LocalDateTime
+import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Remembers options whose scrape failed and decides when each is tried again.
+ *
+ * Every failure doubles the wait, so a listing that can never be scraped does not hit the website every few minutes.
+ * The backoff is kept in memory and starts over after a restart.
+ */
 @Service
 class ScrapeRetryService(
     private val optionDao: VoteOptionsDao,
@@ -22,38 +30,31 @@ class ScrapeRetryService(
     private val failedScrapes = ConcurrentHashMap<Long, FailedScrapeEvent>()
 
     /**
-     * Add a failed scrape event to the retry queue
+     * Add a failed scrape event to the retry queue, or push its next attempt further away if it failed before
      */
     fun addFailedScrape(
         event: ScrapeDataEvent,
         error: String?,
         failureType: FailureType = FailureType.FULL_SCRAPE_FAILED,
+        now: Instant = Instant.now(),
     ) {
         val voteOptionId = event.voteOptionId
 
         failedScrapes.compute(voteOptionId) { _, existing ->
-            if (existing == null) {
-                log.warn {
-                    "Adding scrape event to retry queue for vote option $voteOptionId (first failure, type: $failureType)"
-                }
-                FailedScrapeEvent(
-                    scrapeDataEvent = event,
-                    failureCount = 1,
-                    lastAttempt = LocalDateTime.now(),
-                    lastError = error,
-                    failureType = failureType,
-                )
-            } else {
-                log.warn {
-                    "Incrementing failure count for vote option $voteOptionId (attempt ${existing.failureCount + 1}, type: $failureType)"
-                }
-                existing.copy(
-                    failureCount = existing.failureCount + 1,
-                    lastAttempt = LocalDateTime.now(),
-                    lastError = error,
-                    failureType = failureType,
-                )
+            // Failures of a previous listing say nothing about this one
+            val previous = existing?.takeIf { isSameListing(it.scrapeDataEvent.targetUrl, event.targetUrl) }
+            val failureCount = (previous?.failureCount ?: 0) + 1
+            val nextAttempt = now.plus(backoff(failureCount))
+            log.warn {
+                "Scrape of vote option $voteOptionId failed $failureCount time(s) (type: $failureType), next at $nextAttempt"
             }
+            FailedScrapeEvent(
+                scrapeDataEvent = event,
+                failureCount = failureCount,
+                nextAttempt = nextAttempt,
+                lastError = error,
+                failureType = failureType,
+            )
         }
 
         log.info { "Failed scrapes queue size: ${failedScrapes.size}" }
@@ -71,9 +72,15 @@ class ScrapeRetryService(
     }
 
     /**
-     * Get all failed scrapes that are ready for retry
+     * Get the failed scrapes that are due for a retry. Also queues options without scraped data or picture that have
+     * no recorded failure; these are due at once.
+     *
+     * @param ignoreBackoff return every queued scrape, due or not
      */
-    fun getFailedScrapesForRetry(): List<FailedScrapeEvent> {
+    fun getFailedScrapesForRetry(
+        now: Instant = Instant.now(),
+        ignoreBackoff: Boolean = false,
+    ): List<FailedScrapeEvent> {
         // Get all vote options from the database
         val allOptions = optionDao.findAll()
 
@@ -84,49 +91,85 @@ class ScrapeRetryService(
         allOptions.forEach { option ->
             val optionId = option.id ?: return@forEach
 
-            // Skip if already in failed scrapes queue
-            if (failedScrapes.containsKey(optionId)) {
-                return@forEach
-            }
-
             // Extract airbnbLink using extension function
             val airbnbLink = option.getAirbnbLink() ?: return@forEach
+
+            // Skip if already in failed scrapes queue
+            if (refreshQueuedLink(optionId, airbnbLink)) {
+                return@forEach
+            }
 
             // Check if external data exists for this option
             val externalData = dao.fetchByVoteOptionId(optionId).firstOrNull()
 
-            // If no external data exists, add to failed scrapes
             if (externalData == null) {
-                log.info { "No external data found for vote option $optionId, adding to retry queue" }
-                failedScrapes[optionId] =
-                    FailedScrapeEvent(
-                        scrapeDataEvent = ScrapeDataEvent(airbnbLink, optionId),
-                        failureCount = 1,
-                        lastAttempt = LocalDateTime.now(),
-                        lastError = "No external data found",
-                        failureType = FailureType.FULL_SCRAPE_FAILED,
-                    )
-                return@forEach
-            }
-
-            // If external data exists but picture is missing, add to failed scrapes
-            if (!scrapeService.hasPictureFile(externalData)) {
-                log.info { "Picture missing for vote option $optionId, adding to retry queue" }
-                failedScrapes[optionId] =
-                    FailedScrapeEvent(
-                        scrapeDataEvent = ScrapeDataEvent(airbnbLink, optionId),
-                        failureCount = 1,
-                        lastAttempt = LocalDateTime.now(),
-                        lastError = "Picture not downloaded",
-                        failureType = FailureType.PICTURE_DOWNLOAD_FAILED,
-                    )
+                queueDiscovered(optionId, airbnbLink, "No external data found", FailureType.FULL_SCRAPE_FAILED, now)
+            } else if (!scrapeService.hasPictureFile(externalData)) {
+                queueDiscovered(
+                    optionId,
+                    airbnbLink,
+                    "Picture not downloaded",
+                    FailureType.PICTURE_DOWNLOAD_FAILED,
+                    now,
+                )
             }
         }
 
-        return failedScrapes.values.toList()
+        return failedScrapes.values.filter { ignoreBackoff || it.nextAttempt <= now }
     }
 
+    /**
+     * A scrape that was running while the link was edited queues the old link again. The same listing keeps its
+     * backoff; an entry for another listing is dropped, so that the option is judged by its stored data instead.
+     *
+     * @return whether the option is still queued
+     */
+    private fun refreshQueuedLink(
+        optionId: Long,
+        currentLink: String,
+    ): Boolean =
+        failedScrapes.computeIfPresent(optionId) { _, queued ->
+            val event = queued.scrapeDataEvent
+            when {
+                event.targetUrl == currentLink -> queued
+                isSameListing(event.targetUrl, currentLink) ->
+                    queued.copy(scrapeDataEvent = event.copy(targetUrl = currentLink))
+                else -> null
+            }
+        } != null
+
+    private fun queueDiscovered(
+        optionId: Long,
+        link: String,
+        reason: String,
+        failureType: FailureType,
+        now: Instant,
+    ) {
+        log.info { "$reason for vote option $optionId, adding to retry queue" }
+        // A scrape may have failed since the lookup; its backoff wins
+        failedScrapes.putIfAbsent(
+            optionId,
+            FailedScrapeEvent(
+                scrapeDataEvent = ScrapeDataEvent(link, optionId),
+                nextAttempt = now,
+                lastError = reason,
+                failureType = failureType,
+            ),
+        )
+    }
+
+    private fun isSameListing(
+        oldLink: String,
+        newLink: String,
+    ): Boolean =
+        oldLink == newLink ||
+            AirbnbUrl.toListingUrl(oldLink)?.let { it == AirbnbUrl.toListingUrl(newLink) } ?: false
+
+    /** Whether a retry is pending, no matter if it is due yet */
     fun isQueued(voteOptionId: Long): Boolean = failedScrapes.containsKey(voteOptionId)
+
+    /** When the option is tried next, null if it is not queued */
+    internal fun nextAttemptOf(voteOptionId: Long): Instant? = failedScrapes[voteOptionId]?.nextAttempt
 
     /**
      * Get the current size of the failed scrapes queue
@@ -143,5 +186,16 @@ class ScrapeRetryService(
             "maxRetries" to (events.maxOfOrNull { it.failureCount } ?: 0),
             "avgRetries" to (events.map { it.failureCount }.average().takeIf { !it.isNaN() } ?: 0.0),
         )
+    }
+
+    companion object {
+        private val FIRST_BACKOFF: Duration = Duration.ofMinutes(5)
+        private val MAX_BACKOFF: Duration = Duration.ofHours(24)
+
+        /** 5 min, 10 min, 20 min, ... up to a day */
+        fun backoff(failures: Int): Duration {
+            val factor = 1L shl (failures - 1).coerceIn(0, 10)
+            return FIRST_BACKOFF.multipliedBy(factor).coerceAtMost(MAX_BACKOFF)
+        }
     }
 }

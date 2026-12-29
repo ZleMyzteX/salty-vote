@@ -1,0 +1,3 @@
+# The only names tests can resolve (jdk.net.hosts.file), so that no test can call a live website
+127.0.0.1 localhost
+::1 localhost

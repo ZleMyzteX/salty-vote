@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Listing } from '$lib/listing/listing';
+	import ListingPrice from '$lib/listing/ListingPrice.svelte';
 	import ListingStatus from '$lib/listing/ListingStatus.svelte';
 	import type { LightboxPicture } from '$lib/ui/pictureViewer.svelte';
 	import Tooltip from '$lib/ui/Tooltip.svelte';
@@ -64,6 +65,7 @@
 				<div class="min-w-0">
 					<h3 class="text-base leading-snug font-semibold break-words">{metric.label}</h3>
 					<ListingStatus availability={option?.availability} link={option?.data?.airbnbLink} compact />
+					{#if option}<div class="text-sm text-muted empty:hidden"><ListingPrice {option} /></div>{/if}
 				</div>
 			</div>
 			<div class="mt-2">
@@ -113,6 +115,7 @@
 							<div class="min-w-0">
 								<span class="line-clamp-3 text-base leading-snug font-semibold break-words">{metric.label}</span>
 								<ListingStatus availability={option?.availability} link={option?.data?.airbnbLink} compact />
+								{#if option}<div class="text-sm text-muted empty:hidden"><ListingPrice {option} /></div>{/if}
 							</div>
 						</div>
 					</th>

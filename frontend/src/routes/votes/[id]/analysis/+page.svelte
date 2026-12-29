@@ -103,7 +103,7 @@
 				<section>
 					<h2 class="section-title">How the options compare</h2>
 					<p class="mt-1 mb-4 text-sm text-muted">
-						Best average satisfaction first. Prices and descriptions are in the
+						Best average satisfaction first. Total prices and descriptions are in the
 						<a href="/votes/{voteId}/results" class="link">results</a>.
 					</p>
 					<CompareOptions {analysis} {options} {gallery} />

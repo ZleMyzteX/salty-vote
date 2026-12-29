@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Listing } from '$lib/listing/listing';
 	import ListingPhoto from '$lib/listing/ListingPhoto.svelte';
+	import ListingPrice from '$lib/listing/ListingPrice.svelte';
 	import ListingStatus from '$lib/listing/ListingStatus.svelte';
 	import type { LightboxPicture } from '$lib/ui/pictureViewer.svelte';
 	import type { Analysis } from './analysis';
@@ -101,6 +102,7 @@
 		<p class="mt-2">{verdict.text}</p>
 		{#if winner}
 			<div class="mt-1 empty:hidden"><ListingStatus availability={winner.availability} link={winner.data?.airbnbLink} /></div>
+			<div class="mt-1 text-sm text-muted empty:hidden"><ListingPrice option={winner} /></div>
 		{/if}
 
 		{#if analysis.metrics.length > 1}

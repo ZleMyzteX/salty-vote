@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { emptyOptionValues, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
+	import AirbnbPriceField from '$lib/AirbnbPriceField.svelte';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import type { StayDates } from '$lib/listingDates';
 	import LocationEditor from '$lib/map/LocationEditor.svelte';
 	import { countryName, routeHours } from '$lib/map/travel';
-	import type { OptionLocationDto } from '../generated/models';
+	import type { OptionAvailabilityDto, OptionLocationDto } from '../generated/models';
 
 	export let initial: OptionFormValues = emptyOptionValues();
 	export let title = '';
@@ -15,6 +16,8 @@
 	export let onCancel: (() => void) | null = null;
 	// The saved location with its computed route, for the "use estimate" buttons
 	export let savedLocation: OptionLocationDto | undefined = undefined;
+	// What is already known about the saved link, which is not checked again
+	export let savedAvailability: OptionAvailabilityDto | undefined = undefined;
 	// The vote's vacation dates, to compare them with the dates in the link
 	export let vacationDates: StayDates | null = null;
 
@@ -69,10 +72,12 @@
 	<div class="border-t border-line pt-5">
 		<h4 class="mb-3 font-semibold">Price and journey</h4>
 		<div class="grid gap-4 @md:grid-cols-2">
-			<label class="block">
-				<span class="field-label">Airbnb price (€)</span>
-				<input type="number" step="0.01" bind:value={values.airbnbPrice} placeholder="0.00" class="field" />
-			</label>
+			<AirbnbPriceField
+				link={values.airbnbLink}
+				bind:price={values.airbnbPrice}
+				{savedAvailability}
+				disabled={submitting}
+			/>
 			<label class="block">
 				<span class="field-label">Total price per person (€)</span>
 				<input type="number" step="0.01" bind:value={values.totalPrice} placeholder="0.00" class="field" />

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
+	import AirbnbPriceField from '$lib/AirbnbPriceField.svelte';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
@@ -9,6 +10,8 @@
 
 	// Vote option interface
 	interface VoteOption {
+		// Never sent. Keeps each option's fields and listing check together when another one is removed
+		key: number;
 		label: string;
 		description: string;
 		benefits: string;
@@ -49,8 +52,11 @@
 		vacationEnd = dates.checkOut;
 	}
 
+	let nextOptionKey = 0;
+
 	function createEmptyOption(): VoteOption {
 		return {
+			key: nextOptionKey++,
 			label: '',
 			description: '',
 			benefits: '',
@@ -259,7 +265,7 @@
 			</p>
 
 			<div class="mt-5 space-y-4">
-				{#each options as option, index}
+				{#each options as option, index (option.key)}
 					<div class="card p-4 sm:p-5" role="group" aria-labelledby="option-title-{index}">
 						<div class="mb-3 flex items-center justify-between">
 							<h3 id="option-title-{index}" class="text-lg font-semibold">Option {index + 1}</h3>
@@ -306,10 +312,7 @@
 							</div>
 
 							<div class="grid gap-4 sm:grid-cols-2">
-								<label class="block">
-									<span class="field-label">Airbnb price (€)</span>
-									<input type="number" step="0.01" bind:value={option.airbnbPrice} placeholder="0.00" disabled={loading} class="field" />
-								</label>
+								<AirbnbPriceField link={option.airbnbLink} bind:price={option.airbnbPrice} disabled={loading} />
 								<label class="block">
 									<span class="field-label">Total price per person (€)</span>
 									<input type="number" step="0.01" bind:value={option.totalPrice} placeholder="0.00" disabled={loading} class="field" />

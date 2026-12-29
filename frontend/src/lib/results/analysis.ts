@@ -236,7 +236,10 @@ function instantRunoff(
         runoffWinner: {
           optionId,
           label: labels.get(optionId) || "",
-          details: `Won in round ${round} with ${count} of ${totalVotes} votes (${((count / totalVotes) * 100).toFixed(1)}%)`,
+          details: `Won in round ${round} with ${count} of ${totalVotes} votes (${(
+            (count / totalVotes) *
+            100
+          ).toFixed(1)}%)`,
         },
         runoffRounds: rounds,
       };
@@ -255,7 +258,9 @@ function instantRunoff(
     runoffWinner: {
       optionId,
       label: labels.get(optionId) || "",
-      details: `Last option left after ${rounds.length} ${rounds.length === 1 ? "round" : "rounds"}`,
+      details: `Last option left after ${rounds.length} ${
+        rounds.length === 1 ? "round" : "rounds"
+      }`,
     },
     runoffRounds: rounds,
   };

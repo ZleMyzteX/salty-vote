@@ -71,7 +71,12 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">
-				{#if site}<span class="badge">{site.name}</span>{/if}
+				{#if site}
+					<span class="badge">{site.name}</span>
+				{:else if url}
+					<span class="badge badge-warn">Website not supported</span>
+					<span>Details and availability cannot be fetched</span>
+				{/if}
 				{#if external}
 					<span class="inline-flex items-center gap-1.5"><Icon name="star" /> {ratingText(external)}</span>
 				{/if}

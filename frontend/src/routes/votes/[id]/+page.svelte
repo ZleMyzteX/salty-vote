@@ -579,8 +579,8 @@
 									>
 										{#snippet actions()}
 											{#if option.canEdit}
-												<!-- Nothing can be fetched from some websites, such as Booking.com -->
-												{#if siteOf(option.data?.airbnbLink)?.scraped !== false}
+												<!-- Nothing can be fetched from Booking.com and unknown websites -->
+												{#if siteOf(option.data?.airbnbLink)?.scraped}
 													<button
 														type="button"
 														on:click={() => handleRescrapeOption(option.id)}

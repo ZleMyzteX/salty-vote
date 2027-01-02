@@ -1,6 +1,6 @@
 # Plan: Novasol and Booking.com listings
 
-Status: implemented on `feat/booking-novasol`, not deployed (WP6) · Builds on `listing-availability-check.md` and `listing-price-check.md` · Repo: `salty-vote`
+Status: implemented · Builds on `listing-availability-check.md` and `listing-price-check.md` · Repo: `salty-vote`
 
 ## 1. Goal
 
@@ -220,7 +220,7 @@ dateParams(dates: StayDates): [string, string][];
 
 | Where | Now | New |
 |---|---|---|
-| `ListingCard` | "View on Airbnb" only | Plus a **category badge** in the line with the rating: Airbnb, Novasol or Booking.com. None for other websites |
+| `ListingCard` | "View on Airbnb" only | Plus a **category badge** in the line with the rating: Airbnb, Novasol or Booking.com. "Website not supported" for other websites |
 | `ListingCard` link | "View on {platformName}" | "View on {siteName}" |
 | `ListingPrice` | "€785 on Airbnb" | "€785 on {site}" |
 | `ListingStatus` | "No longer on Airbnb", "Airbnb gave no answer" | Site name from `link`. `NOT_BOOKABLE` for Novasol also mentions pets |
@@ -231,7 +231,7 @@ dateParams(dates: StayDates): [string, string][];
 | Form, price help and check | "What Airbnb charges…", "Checking on Airbnb…", "Use Airbnb's price" | Site name |
 | `LinkDatesHint` | "Pick dates on Airbnb…", "…only the listing itself is checked" | Site name. Booking: "Booking.com cannot be checked automatically. Please enter the price yourself." plus the date comparison as usual |
 | Validation (`optionForm.ts`, `create-vote`) | "Airbnb link are required", "Invalid Airbnb URL" | "listing link" |
-| `votes/[id]` refresh button | Always | Hidden if the site is known and not `scraped` |
+| `votes/[id]` refresh button | Always | Hidden if the site is unknown or not `scraped` |
 | `ListingCard` rating | "No reviews yet" | Unchanged; already hidden without scraped data |
 | Map popup | "View listing →" | Unchanged |
 

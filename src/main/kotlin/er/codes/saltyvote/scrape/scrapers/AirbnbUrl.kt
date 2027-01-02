@@ -24,7 +24,7 @@ data class StayGuests(
 /**
  * Recognises Airbnb links of every country domain (airbnb.com, airbnb.co.uk, airbnb.com.au, airbnb.de, ...).
  */
-object AirbnbUrl {
+object AirbnbUrl : ListingSite {
     /** The id of the website in the availability check */
     const val SITE = "airbnb"
 
@@ -44,11 +44,13 @@ object AirbnbUrl {
 
     fun isAirbnb(url: String): Boolean = parse(url) != null
 
+    override fun matches(url: String): Boolean = isAirbnb(url)
+
     /**
      * The URL to scrape, or null if the link does not point to a listing.
      * Room links are reduced to their id on airbnb.com: domain, dates and tracking parameters are irrelevant.
      */
-    fun toListingUrl(url: String): String? {
+    override fun toListingUrl(url: String): String? {
         val uri = parse(url) ?: return null
         val path = uri.path.orEmpty()
 

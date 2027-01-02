@@ -12,6 +12,7 @@ import er.codes.saltyvote.jooq.tables.references.VOTE_OPTION_EXTERNAL_DATA
 import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
+import er.codes.saltyvote.scrape.scrapers.ListingSites
 import er.codes.saltyvote.scrape.service.ScrapeRetryService
 import er.codes.saltyvote.scrape.service.ScrapeService
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionData
@@ -275,7 +276,7 @@ class VoteManagementService(
 
         voteOptionsDao.update(option)
 
-        if (newLink != null && isSameListing(existingData.airbnbLink, newLink)) {
+        if (newLink != null && ListingSites.isSameListing(existingData.airbnbLink, newLink)) {
             // Only dates or tracking parameters changed: the scraped data still describes this listing
             dsl
                 .update(VOTE_OPTION_EXTERNAL_DATA)
@@ -385,11 +386,6 @@ class VoteManagementService(
             )
         }
     }
-
-    private fun isSameListing(
-        oldLink: String,
-        newLink: String,
-    ): Boolean = AirbnbUrl.toListingUrl(oldLink)?.let { it == AirbnbUrl.toListingUrl(newLink) } ?: false
 
     private fun validateVacationDates(
         start: LocalDate?,

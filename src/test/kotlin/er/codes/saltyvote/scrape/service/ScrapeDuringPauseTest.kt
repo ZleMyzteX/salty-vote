@@ -10,6 +10,7 @@ import er.codes.saltyvote.scrape.ScrapeStorageProperties
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.scrapers.AirbnbScraper
 import er.codes.saltyvote.scrape.scrapers.ListingTestServer
+import er.codes.saltyvote.scrape.scrapers.PictureDownloader
 import er.codes.saltyvote.scrape.scrapers.ScrapedData
 import er.codes.saltyvote.scrape.scrapers.ScraperStrategy
 import org.junit.jupiter.api.AfterEach
@@ -46,7 +47,7 @@ class ScrapeDuringPauseTest {
             ObjectMapper(),
             mock(VoteOptionExternalDataDao::class.java),
             mock(LocalPictureStoreDao::class.java),
-            listOf(AirbnbScraper(ScrapeStorageProperties(), server.client()), otherSite),
+            listOf(AirbnbScraper(PictureDownloader(ScrapeStorageProperties()), server.client()), otherSite),
             mock(LocationService::class.java),
             checks,
         )

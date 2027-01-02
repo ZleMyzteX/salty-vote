@@ -17,7 +17,10 @@ class AirbnbScraperTest {
     fun stopServer() = server.close()
 
     private fun scrape(url: String) =
-        AirbnbScraper(ScrapeStorageProperties(), server.client(Duration.ofMillis(500))).scrape(ScrapeDataEvent(url, 1))
+        AirbnbScraper(
+            PictureDownloader(ScrapeStorageProperties()),
+            server.client(Duration.ofMillis(500)),
+        ).scrape(ScrapeDataEvent(url, 1))
 
     @Test
     fun `reads the listing without its dates and with browser headers`() {

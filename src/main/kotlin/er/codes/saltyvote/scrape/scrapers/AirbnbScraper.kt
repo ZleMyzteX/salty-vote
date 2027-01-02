@@ -1,16 +1,14 @@
 package er.codes.saltyvote.scrape.scrapers
 
-import er.codes.saltyvote.scrape.ScrapeStorageProperties
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
 import java.io.File
-import java.net.URL
 import java.time.Instant
 
 @Component
 class AirbnbScraper(
-    private val storageProperties: ScrapeStorageProperties,
+    private val pictureDownloader: PictureDownloader,
     private val pageClient: ListingPageClient,
 ) : ScraperStrategy {
     private val log = KotlinLogging.logger { }
@@ -49,28 +47,5 @@ class AirbnbScraper(
     override fun retryPictureDownload(
         voteOptionId: Long,
         pictureUrl: String,
-    ): File? =
-        try {
-            // Ensure upload directory exists
-            val downloadPath = storageProperties.getDownloadPath().toFile()
-            if (!downloadPath.exists()) {
-                downloadPath.mkdirs()
-                log.info { "Created airbnbPic directory: ${downloadPath.absolutePath}" }
-            }
-
-            val fileName = "property_$voteOptionId.png"
-            val file = File(downloadPath, fileName)
-
-            log.info { "Downloading Airbnb image to: ${file.absolutePath}" }
-            URL(pictureUrl).openStream().use { input ->
-                file.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-            log.info { "Airbnb image downloaded successfully!" }
-            file
-        } catch (e: Exception) {
-            log.error(e) { "Error downloading Airbnb picture for vote option $voteOptionId" }
-            null
-        }
+    ): File? = pictureDownloader.download(voteOptionId, pictureUrl)
 }

@@ -1,6 +1,5 @@
 package er.codes.saltyvote.scrape.scrapers
 
-import er.codes.saltyvote.scrape.ScrapeStorageProperties
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import io.github.oshai.kotlinlogging.KotlinLogging
 import it.skrape.core.htmlDocument
@@ -12,7 +11,7 @@ import java.io.File
 
 @Component
 class NovasolScraper(
-    private val storageProperties: ScrapeStorageProperties,
+    private val pictureDownloader: PictureDownloader,
 ) : ScraperStrategy {
     private val log = KotlinLogging.logger { }
 
@@ -196,40 +195,17 @@ class NovasolScraper(
     override fun retryPictureDownload(
         voteOptionId: Long,
         pictureUrl: String,
-    ): File? =
-        try {
-            // Ensure upload directory exists
-            val downloadPath = storageProperties.getDownloadPath().toFile()
-            if (!downloadPath.exists()) {
-                downloadPath.mkdirs()
-                log.info { "Created download directory: ${downloadPath.absolutePath}" }
-            }
+    ): File? = pictureDownloader.download(voteOptionId, pictureUrl, PICTURE_HEADERS)
 
-            val fileName = "property_$voteOptionId.png"
-            val file = File(downloadPath, fileName)
-
-            log.info { "Downloading Novasol image to: ${file.absolutePath}" }
-
-            // Create connection with proper headers to avoid 403
-            val url = java.net.URL(pictureUrl)
-            val connection = url.openConnection()
-            connection.setRequestProperty(
-                "User-Agent",
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" +
+    private companion object {
+        // Without these the pictures have answered with 403
+        val PICTURE_HEADERS =
+            mapOf(
+                "User-Agent" to
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" +
                     " AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Referer" to "https://www.novasol.at/",
+                "Accept" to "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
             )
-            connection.setRequestProperty("Referer", "https://www.novasol.at/")
-            connection.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
-
-            connection.getInputStream().use { input ->
-                file.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-            log.info { "Novasol image downloaded successfully!" }
-            file
-        } catch (e: Exception) {
-            log.error(e) { "Error downloading Novasol picture for vote option $voteOptionId" }
-            null
-        }
+    }
 }

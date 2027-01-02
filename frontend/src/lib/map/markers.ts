@@ -1,4 +1,3 @@
-import { optionPictureUrl } from "$lib/apiHelpers";
 import type { OptionLocationDto } from "../../generated/models";
 import {
   DRIVE_BAND_COLOURS,
@@ -45,7 +44,7 @@ export function optionMarker(
     id: number;
     label: string;
     location: OptionLocationDto;
-    hasPicture?: boolean;
+    pictureUrl?: string;
     link?: string;
   },
   originName: string
@@ -58,7 +57,7 @@ export function optionMarker(
     colour: DRIVE_BAND_COLOURS[driveBand(option.location)],
     popup: {
       lines: travelLines(option.location, originName),
-      pictureUrl: option.hasPicture ? optionPictureUrl(option.id) : undefined,
+      pictureUrl: option.pictureUrl,
       link: option.link
         ? { href: option.link, text: "View listing →" }
         : undefined,

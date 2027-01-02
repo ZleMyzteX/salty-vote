@@ -9,7 +9,7 @@
 	import ListingFacts from './ListingFacts.svelte';
 	import ListingPhoto from './ListingPhoto.svelte';
 	import ListingStatus from './ListingStatus.svelte';
-	import { listingUrl, ratingText } from './listing';
+	import { listingUrl, ratingText, savedPicture } from './listing';
 
 	/**
 	 * The one way an option is shown: picture first, then name, availability, price and journey.
@@ -54,7 +54,7 @@
 	class="card @container overflow-hidden transition-colors {selected ? 'border-accent ring-2 ring-accent' : isNew ? 'border-warn/60' : ''}"
 >
 	<div class="grid @xl:grid-cols-[2fr_3fr]">
-		<div class="relative @xl:min-h-64 {external?.hasPictureDownloaded ? 'aspect-[3/2]' : 'h-24'} @xl:aspect-auto @xl:h-auto">
+		<div class="relative @xl:min-h-64 {savedPicture(option) ? 'aspect-[3/2]' : 'h-24'} @xl:aspect-auto @xl:h-auto">
 			<div class="absolute inset-0"><ListingPhoto {option} {gallery} /></div>
 			{#if overlay}<div class="absolute top-3 left-3">{@render overlay()}</div>{/if}
 		</div>

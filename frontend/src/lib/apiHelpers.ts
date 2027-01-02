@@ -12,6 +12,7 @@ import {
   EnrichedVoteControllerApi,
   LocationControllerApi,
   ListingCheckControllerApi,
+  OptionPictureControllerApi,
 } from "../generated/apis";
 
 /**
@@ -22,9 +23,13 @@ export function getApiBaseUrl(): string {
   return import.meta.env.VITE_API_BASE_URL || "";
 }
 
-/** URL of an option's downloaded listing picture */
-export function optionPictureUrl(optionId: number): string {
-  return `${getApiBaseUrl()}/api/v1/votes/airbnb/enriched/options/${optionId}/picture`;
+/**
+ * URL of an option's picture: the uploaded one, or else the one downloaded from the listing
+ * @param version of the uploaded picture, so that browsers load a new one
+ */
+export function optionPictureUrl(optionId: number, version?: number): string {
+  const url = `${getApiBaseUrl()}/api/v1/votes/airbnb/enriched/options/${optionId}/picture`;
+  return version === undefined ? url : `${url}?v=${version}`;
 }
 
 /**
@@ -83,6 +88,13 @@ export function getLocationApi(): LocationControllerApi {
  */
 export function getListingCheckApi(): ListingCheckControllerApi {
   return new ListingCheckControllerApi(getApiConfig());
+}
+
+/**
+ * Creates an instance of OptionPictureControllerApi (uploaded cover pictures)
+ */
+export function getOptionPictureApi(): OptionPictureControllerApi {
+  return new OptionPictureControllerApi(getApiConfig());
 }
 
 /**

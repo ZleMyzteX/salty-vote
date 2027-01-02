@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { emptyOptionValues, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
+	import CoverPictureField from '$lib/CoverPictureField.svelte';
+	import type { SavedPicture } from '$lib/coverPicture';
 	import ListingPriceField from '$lib/ListingPriceField.svelte';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import type { StayDates } from '$lib/listingDates';
@@ -18,6 +20,8 @@
 	export let savedLocation: OptionLocationDto | undefined = undefined;
 	// What is already known about the saved link, which is not checked again
 	export let savedAvailability: OptionAvailabilityDto | undefined = undefined;
+	// The picture the saved option shows
+	export let savedPicture: SavedPicture | null = null;
 	// The vote's vacation dates, to compare them with the dates in the link
 	export let vacationDates: StayDates | null = null;
 
@@ -67,6 +71,11 @@
 				onLinkChange={(link) => (values.airbnbLink = link)}
 			/>
 		</div>
+	</div>
+
+	<div class="border-t border-line pt-5">
+		<h4 class="mb-3 font-semibold">Cover picture</h4>
+		<CoverPictureField bind:draft={values.picture} saved={savedPicture} disabled={submitting} />
 	</div>
 
 	<div class="border-t border-line pt-5">

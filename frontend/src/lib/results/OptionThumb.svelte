@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { listingPictures, type Listing } from '$lib/listing/listing';
+	import { listingPictures, savedPicture, type Listing } from '$lib/listing/listing';
 	import ListingPhoto from '$lib/listing/ListingPhoto.svelte';
 	import { openLightbox, type LightboxPicture } from '$lib/ui/pictureViewer.svelte';
 
@@ -11,7 +11,7 @@
 	}: { option: Listing | undefined; gallery?: LightboxPicture[]; class?: string } = $props();
 </script>
 
-{#if option?.externalData?.hasPictureDownloaded}
+{#if option && savedPicture(option)}
 	<button
 		type="button"
 		aria-label="View picture of {option.label} full size"

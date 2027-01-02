@@ -1,4 +1,5 @@
 import { optionPictureUrl } from "$lib/apiHelpers";
+import type { SavedPicture } from "$lib/coverPicture";
 import type { LightboxPicture } from "$lib/ui/pictureViewer.svelte";
 import type {
   AirbnbExternalDataDto,
@@ -8,11 +9,29 @@ import type {
 /** What the listing components need of an option. */
 export type Listing = Pick<
   AirbnbVoteOptionEnrichedDto,
-  "id" | "label" | "externalData" | "data" | "availability"
+  | "id"
+  | "label"
+  | "externalData"
+  | "data"
+  | "availability"
+  | "uploadedPictureVersion"
 >;
 
 export function listingUrl(option: Listing): string | undefined {
   return option.externalData?.sourceUrl || option.data?.airbnbLink || undefined;
+}
+
+/** The picture to show for an option, an uploaded one first; null if there is none */
+export function savedPicture(
+  option: Pick<Listing, "id" | "externalData" | "uploadedPictureVersion">
+): SavedPicture | null {
+  const version = option.uploadedPictureVersion;
+  if (version != null) {
+    return { url: optionPictureUrl(option.id, version), own: true };
+  }
+  return option.externalData?.hasPictureDownloaded
+    ? { url: optionPictureUrl(option.id), own: false }
+    : null;
 }
 
 export function ratingText(
@@ -30,12 +49,15 @@ export function ratingText(
 
 /** The pictures of these options in their displayed order, for browsing in the viewer. */
 export function listingPictures(options: Listing[]): LightboxPicture[] {
-  return options
-    .filter((option) => option.externalData?.hasPictureDownloaded)
-    .map((option) => ({
+  return options.flatMap((option) => {
+    const picture = savedPicture(option);
+    if (!picture) return [];
+    return {
       id: option.id,
-      src: optionPictureUrl(option.id),
+      src: picture.url,
       title: option.label,
-      detail: ratingText(option.externalData),
-    }));
+      // Without fetched data, nothing is known about reviews
+      detail: option.externalData ? ratingText(option.externalData) : "",
+    };
+  });
 }

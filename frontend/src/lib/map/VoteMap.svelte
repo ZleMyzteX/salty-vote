@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AirbnbVoteOptionEnrichedDto, TravelOriginDto } from '../../generated/models';
+	import { savedPicture } from '$lib/listing/listing';
 	import Icon from '$lib/ui/Icon.svelte';
 	import ListingMap from './ListingMap.svelte';
 	import MapLegend from './MapLegend.svelte';
@@ -29,7 +30,7 @@
 					id: o.id,
 					label: o.label,
 					location: o.location!,
-					hasPicture: o.externalData?.hasPictureDownloaded,
+					pictureUrl: savedPicture(o)?.url,
 					link: o.externalData?.sourceUrl || o.data?.airbnbLink
 				},
 				originName

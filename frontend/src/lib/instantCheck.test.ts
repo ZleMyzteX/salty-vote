@@ -131,7 +131,9 @@ test("ignores links that cannot be checked", () => {
   for (const link of [
     `${ROOM}1`,
     `https://www.airbnb.com/s/Rome/homes${DATES}`,
-    `https://www.novasol.com/p/1${DATES}`,
+    `https://example.com/p/1${DATES}`,
+    "https://www.novasol.com/p/1?start=03-07-2027&nights=7",
+    `https://www.booking.com/hotel/at/x.html?checkin=2027-07-03&checkout=2027-07-10`,
     "nonsense",
     "",
   ]) {

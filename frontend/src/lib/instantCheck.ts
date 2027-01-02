@@ -4,7 +4,7 @@ import type {
 } from "../generated/models";
 
 /**
- * Checks a listing as soon as its link is entered in a form, and fills in Airbnb's price.
+ * Checks a listing as soon as its link is entered in a form, and fills in the website's price.
  * Knows neither Svelte nor the API client, so that the rules can be tested with a fake clock in Node.
  */
 
@@ -41,7 +41,7 @@ export interface InstantCheck {
    * @param unreadable the field holds text that is not a number yet, such as "-", and therefore has no value
    */
   priceTyped(unreadable?: boolean): void;
-  /** The user asks for Airbnb's price */
+  /** The user asks for the website's price */
   usePrice(): void;
   /** The form is gone: no more checks, and answers under way are ignored */
   close(): void;
@@ -83,7 +83,7 @@ export function createInstantCheck(options: InstantCheckOptions): InstantCheck {
   let state = NOTHING;
   let delay: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
-  // The price in the field is Airbnb's for the current target and was not typed
+  // The price in the field is the website's for the current target and was not typed
   let filled = false;
   let unreadable = false;
 

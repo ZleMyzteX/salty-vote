@@ -46,7 +46,7 @@ test("ignores other hosts and schemes", () => {
     "https://a.b.airbnb.com",
     "https://www.airbnb.info",
     "https://www.airbnb.com@evil.com",
-    "https://www.booking.com",
+    "https://example.com",
     "ftp://www.airbnb.com",
     "https:www.airbnb.com",
     "www.airbnb.com",
@@ -218,7 +218,8 @@ test("only listings with dates have a target", () => {
     `${ROOM}?check_in=2027-07-03`,
     `https://www.airbnb.com/s/Rome/homes${query}`,
     `https://www.airbnb.com/rooms/${query}`,
-    `https://www.novasol.com/rooms/123${query}`,
+    `https://example.com/rooms/123${query}`,
+    "https://www.novasol.com/rooms/123?start=03-07-2027&nights=7",
     "",
   ]) {
     assert.equal(checkTarget(url), null, url);
@@ -226,4 +227,113 @@ test("only listings with dates have a target", () => {
   const share = checkTarget(`https://www.airbnb.com/l/abc${query}`);
   assert.notEqual(share, null);
   assert.notEqual(checkTarget(`https://www.airbnb.com/l/abd${query}`), share);
+});
+
+const HOUSE = "https://www.novasol.com/holidayhome/labin-cli137";
+const DATED_HOUSE = `${HOUSE}?start=03-07-2027&nights=7`;
+const HOTEL = "https://www.booking.com/hotel/at/sacher-wien.html";
+const DATED_HOTEL = `${HOTEL}?checkin=2027-07-03&checkout=2027-07-10`;
+
+test("reads and writes the dates of every website", () => {
+  for (const [bare, dated] of [
+    [ROOM, DATED],
+    [HOUSE, DATED_HOUSE],
+    [HOTEL, DATED_HOTEL],
+  ]) {
+    assert.deepEqual(linkDates(dated), JULY, dated);
+    assert.equal(linkDates(bare), null, bare);
+    assert.equal(withDates(bare, JULY), dated);
+    assert.equal(withDates(dated, JULY), dated);
+    // Over the change of the clocks, the end of a month and of a year
+    for (const stay of [
+      { checkIn: "2027-03-13", checkOut: "2027-03-15" },
+      { checkIn: "2027-10-30", checkOut: "2027-11-08" },
+      { checkIn: "2027-12-28", checkOut: "2028-01-04" },
+      { checkIn: "2028-02-28", checkOut: "2028-03-01" },
+    ]) {
+      assert.deepEqual(linkDates(withDates(bare, stay)), stay, bare);
+      assert.deepEqual(linkDates(withDates(dated, stay)), stay, dated);
+    }
+  }
+});
+
+test("replaces Novasol and Booking dates and keeps everything else", () => {
+  assert.equal(
+    withDates(
+      `${HOUSE}?b=%20x+y&nights=3&adult=2&start=2027-01-02&tag=a%2Cb#map`,
+      JULY
+    ),
+    `${HOUSE}?b=%20x+y&nights=7&adult=2&start=03-07-2027&tag=a%2Cb#map`
+  );
+  assert.equal(
+    withDates(`${HOTEL}?aid=1%2B2&checkout=2027-01-09&no_rooms=1`, JULY),
+    `${HOTEL}?aid=1%2B2&checkout=2027-07-10&no_rooms=1&checkin=2027-07-03`
+  );
+});
+
+test("Novasol dates need a valid dd-MM-yyyy day and at least one night", () => {
+  for (const query of [
+    "?start=03-07-2027",
+    "?nights=7",
+    "?start=2027-07-03&nights=7",
+    "?date=03-07-2027&nights=7",
+    "?start=31-02-2027&nights=7",
+    "?start=3-7-2027&nights=7",
+    "?start=03-07-2027&nights=0",
+    "?start=03-07-2027&nights=-1",
+    "?start=03-07-2027&nights=1.5",
+    "?check_in=2027-07-03&check_out=2027-07-10",
+  ]) {
+    assert.equal(linkDates(HOUSE + query), null, query);
+  }
+});
+
+test("compares the dates of Novasol and Booking links", () => {
+  assert.equal(compareLinkDates(DATED_HOUSE, JULY).kind, "same");
+  assert.equal(compareLinkDates(DATED_HOTEL, JULY).kind, "same");
+  assert.equal(compareLinkDates(HOTEL, JULY).kind, "onlyVacation");
+});
+
+test("the same Novasol house has the same target on every domain", () => {
+  const target = checkTarget(DATED_HOUSE);
+  assert.notEqual(target, null);
+  for (const url of [
+    "https://www.novasol.de/ferienhaus/x-CLI137?nights=7&start=03-07-2027&adult=2",
+    "https://novasol.dk/p/CLI137?start=03-07-2027&nights=7&adults=2&child=0",
+    "https://www.novasol-vacances.fr/a/b/wrong-slug-cli137/?start=03-07-2027&nights=7&source=x",
+    "https://www.novasol.com/holidayhome/cli137?start=03-07-2027&nights=7",
+  ]) {
+    assert.equal(checkTarget(url), target, url);
+  }
+  for (const url of [
+    `${DATED_HOUSE}&adult=4`,
+    `${DATED_HOUSE}&child=1`,
+    `${DATED_HOUSE}&pets=1`,
+    DATED_HOUSE.replace("cli137", "a1053"),
+    DATED_HOUSE.replace("nights=7", "nights=8"),
+  ]) {
+    assert.notEqual(checkTarget(url), null, url);
+    assert.notEqual(checkTarget(url), target, url);
+  }
+  assert.equal(
+    checkTarget(`${DATED_HOUSE}&children=1`),
+    checkTarget(`${DATED_HOUSE}&child=1`)
+  );
+});
+
+test("Novasol needs a house code, and Booking is never checked", () => {
+  const query = "?start=03-07-2027&nights=7";
+  for (const url of [
+    HOUSE,
+    `https://www.novasol.com/p/1${query}`,
+    `https://www.novasol.com/holidayhome/cli13${query}`,
+    `https://www.novasol.com/holidayhome/cli1370000${query}`,
+    `https://www.novasol.com/holidayhome/xcli1370${query}`,
+    `https://www.novasol.com/holidayhome/cli137/reviews${query}`,
+    `https://www.novasol.com/${query}`,
+    DATED_HOTEL,
+    `${DATED_HOTEL}&group_adults=2`,
+  ]) {
+    assert.equal(checkTarget(url), null, url);
+  }
 });

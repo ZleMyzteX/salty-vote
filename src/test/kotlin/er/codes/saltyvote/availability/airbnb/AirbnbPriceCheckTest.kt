@@ -17,8 +17,8 @@ import er.codes.saltyvote.availability.StayPrice
 import er.codes.saltyvote.availability.airbnb.AirbnbCalendarFixture.aroundBooking
 import er.codes.saltyvote.availability.airbnb.AirbnbPriceFixture.bookable
 import er.codes.saltyvote.availability.airbnb.AirbnbPriceFixture.notBookable
-import er.codes.saltyvote.scrape.scrapers.AirbnbTestServer
-import er.codes.saltyvote.scrape.scrapers.AirbnbTestServer.Companion.LISTING_PAGE
+import er.codes.saltyvote.scrape.scrapers.ListingTestServer
+import er.codes.saltyvote.scrape.scrapers.ListingTestServer.Companion.LISTING_PAGE
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 /** The booking box is asked first, and the calendar only without a clear yes */
 @ExtendWith(OutputCaptureExtension::class)
 class AirbnbPriceCheckTest {
-    private val server = AirbnbTestServer()
+    private val server = ListingTestServer()
     private val today = LocalDate.parse("2027-01-15")
     private val properties =
         AvailabilityProperties().apply {

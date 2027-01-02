@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AirbnbScraperTest {
-    private val server = AirbnbTestServer()
+    private val server = ListingTestServer()
 
     @AfterEach
     fun stopServer() = server.close()
@@ -21,7 +21,7 @@ class AirbnbScraperTest {
 
     @Test
     fun `reads the listing without its dates and with browser headers`() {
-        server.on("/rooms/123", body = AirbnbTestServer.LISTING_PAGE)
+        server.on("/rooms/123", body = ListingTestServer.LISTING_PAGE)
 
         val data = scrape("https://www.airbnb.de/rooms/123?check_in=2027-07-03&check_out=2027-07-10")
 

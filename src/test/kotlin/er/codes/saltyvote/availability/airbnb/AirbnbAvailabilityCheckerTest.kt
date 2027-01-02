@@ -16,8 +16,8 @@ import er.codes.saltyvote.availability.AvailabilityStatus.UNREACHABLE
 import er.codes.saltyvote.availability.CheckResult
 import er.codes.saltyvote.availability.airbnb.AirbnbCalendarFixture.aroundBooking
 import er.codes.saltyvote.availability.airbnb.AirbnbCalendarFixture.freeDays
-import er.codes.saltyvote.scrape.scrapers.AirbnbTestServer
-import er.codes.saltyvote.scrape.scrapers.AirbnbTestServer.Companion.LISTING_PAGE
+import er.codes.saltyvote.scrape.scrapers.ListingTestServer
+import er.codes.saltyvote.scrape.scrapers.ListingTestServer.Companion.LISTING_PAGE
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertTimeout
 import org.junit.jupiter.api.extension.ExtendWith
@@ -41,7 +41,7 @@ import kotlin.test.assertTrue
 /** The check without the price query, which is switched off here. See [AirbnbPriceCheckTest] for both together. */
 @ExtendWith(OutputCaptureExtension::class)
 class AirbnbAvailabilityCheckerTest {
-    private val server = AirbnbTestServer()
+    private val server = ListingTestServer()
     private val today = LocalDate.parse("2027-01-15")
     private val properties =
         AvailabilityProperties().apply {

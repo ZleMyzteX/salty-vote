@@ -5,9 +5,9 @@ import er.codes.saltyvote.availability.AvailabilityStatus
 import er.codes.saltyvote.availability.CheckResult
 import er.codes.saltyvote.availability.StayPrice
 import er.codes.saltyvote.scrape.scrapers.AirbnbListingParser
-import er.codes.saltyvote.scrape.scrapers.AirbnbPage
-import er.codes.saltyvote.scrape.scrapers.AirbnbPageClient
 import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
+import er.codes.saltyvote.scrape.scrapers.ListingPage
+import er.codes.saltyvote.scrape.scrapers.ListingPageClient
 import er.codes.saltyvote.scrape.scrapers.StayDates
 import er.codes.saltyvote.scrape.scrapers.StayGuests
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -24,7 +24,7 @@ import java.time.temporal.ChronoUnit
  */
 @Component
 class AirbnbAvailabilityChecker(
-    private val pageClient: AirbnbPageClient,
+    private val pageClient: ListingPageClient,
     private val priceClient: AirbnbPriceClient,
     private val calendarClient: AirbnbCalendarClient,
     private val clock: Clock = Clock.systemUTC(),
@@ -104,7 +104,7 @@ class AirbnbAvailabilityChecker(
         roomId: String,
         dates: StayDates,
         guests: StayGuests?,
-        listingPage: () -> AirbnbPage,
+        listingPage: () -> ListingPage,
     ): CheckResult {
         val result =
             try {
@@ -148,7 +148,7 @@ class AirbnbAvailabilityChecker(
     private fun checkCalendar(
         roomId: String,
         dates: StayDates,
-        listingPage: () -> AirbnbPage,
+        listingPage: () -> ListingPage,
     ): CheckResult =
         when (val result = calendarClient.fetch(roomId, dates)) {
             is AirbnbCalendarResult.Days -> {
@@ -176,10 +176,10 @@ class AirbnbAvailabilityChecker(
         }
 
     /** Whether the listing is gone, after Airbnb denied a query about it */
-    private fun checkDenied(page: AirbnbPage): CheckResult =
+    private fun checkDenied(page: ListingPage): CheckResult =
         refusedOrGone(page) ?: unreachable(page.url, "query denied, but page has status ${page.status}")
 
-    private fun checkPage(page: AirbnbPage): CheckResult =
+    private fun checkPage(page: ListingPage): CheckResult =
         refusedOrGone(page)
             ?: if (page.status == 200 && AirbnbListingParser.parse(page.document) != null) {
                 CheckResult.Checked(AvailabilityStatus.LISTED)
@@ -188,7 +188,7 @@ class AirbnbAvailabilityChecker(
             }
 
     /** The result if the status alone decides, or null */
-    private fun refusedOrGone(page: AirbnbPage): CheckResult? =
+    private fun refusedOrGone(page: ListingPage): CheckResult? =
         when {
             // The status of another website says nothing about Airbnb
             !AirbnbUrl.isAirbnb(page.url) -> unreachable(page.url, "redirected to another website")
@@ -196,8 +196,8 @@ class AirbnbAvailabilityChecker(
             else -> blocked(page)
         }
 
-    private fun blocked(page: AirbnbPage): CheckResult.Blocked? {
-        val block = page.block(clock.instant()) ?: return null
+    private fun blocked(page: ListingPage): CheckResult.Blocked? {
+        val block = page.block(clock.instant(), AirbnbUrl) ?: return null
         log.warn { "Airbnb refused a request: ${block.detail}, Retry-After: ${block.retryAfter}" }
         return CheckResult.Blocked(block.detail, block.retryAfter)
     }

@@ -11,7 +11,7 @@ import java.time.Instant
 @Component
 class AirbnbScraper(
     private val storageProperties: ScrapeStorageProperties,
-    private val pageClient: AirbnbPageClient,
+    private val pageClient: ListingPageClient,
 ) : ScraperStrategy {
     private val log = KotlinLogging.logger { }
 
@@ -28,7 +28,7 @@ class AirbnbScraper(
 
         return try {
             val page = pageClient.fetch(listingUrl)
-            page.block(Instant.now())?.let { throw WebsiteBlockedException(it.detail, it.retryAfter) }
+            page.block(Instant.now(), AirbnbUrl)?.let { throw WebsiteBlockedException(it.detail, it.retryAfter) }
 
             AirbnbListingParser.parse(page.document).also {
                 if (it == null) {

@@ -2,8 +2,8 @@ package er.codes.saltyvote.availability.airbnb
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
-import er.codes.saltyvote.scrape.scrapers.AirbnbPage
-import er.codes.saltyvote.scrape.scrapers.AirbnbPageClient
+import er.codes.saltyvote.scrape.scrapers.ListingPage
+import er.codes.saltyvote.scrape.scrapers.ListingPageClient
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.Base64
@@ -14,7 +14,7 @@ internal sealed interface AirbnbQueryResult {
     /** An answer without errors. Whether it contains the expected fields is up to the caller. */
     data class Answer(
         val json: JsonNode,
-        val page: AirbnbPage,
+        val page: ListingPage,
     ) : AirbnbQueryResult
 
     /** Airbnb does not answer for this listing, for example because it does not exist */
@@ -25,7 +25,7 @@ internal sealed interface AirbnbQueryResult {
 
     /** Any other answer, including blocks */
     data class Failed(
-        val page: AirbnbPage,
+        val page: ListingPage,
     ) : AirbnbQueryResult
 }
 
@@ -37,7 +37,7 @@ internal sealed interface AirbnbQueryResult {
  * @param reportOutdated called once, when Airbnb no longer knows the operation id
  */
 internal class AirbnbPersistedQuery(
-    private val pageClient: AirbnbPageClient,
+    private val pageClient: ListingPageClient,
     private val operation: String,
     private val reportOutdated: () -> Unit,
 ) {

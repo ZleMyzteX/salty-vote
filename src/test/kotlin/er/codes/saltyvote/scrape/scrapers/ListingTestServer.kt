@@ -10,9 +10,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 /**
- * Local stand-in for Airbnb. Paths without an answer get a 500, so an unexpected request cannot pass for a result.
+ * Local stand-in for a listing website. Paths without an answer get a 500, so an unexpected request cannot pass for a result.
  */
-class AirbnbTestServer : AutoCloseable {
+class ListingTestServer : AutoCloseable {
     data class Request(
         val uri: URI,
         val headers: Map<String, String>,
@@ -41,7 +41,7 @@ class AirbnbTestServer : AutoCloseable {
         server.start()
     }
 
-    fun client(timeout: Duration = Duration.ofSeconds(5)) = AirbnbPageClient(URI("http://127.0.0.1:$port"), timeout)
+    fun client(timeout: Duration = Duration.ofSeconds(5)) = ListingPageClient(URI("http://127.0.0.1:$port"), timeout)
 
     fun on(
         path: String,

@@ -10,7 +10,7 @@ interface ListingSite {
 
 /** The websites whose links are understood */
 object ListingSites {
-    private val all: List<ListingSite> = listOf(AirbnbUrl, NovasolUrl)
+    private val all: List<ListingSite> = listOf(AirbnbUrl, NovasolUrl, BookingUrl)
 
     /** The website of the link, null for all others */
     fun of(url: String): ListingSite? = all.firstOrNull { it.matches(url) }

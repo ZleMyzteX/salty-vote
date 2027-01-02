@@ -42,7 +42,13 @@ class ScrapeRetryService(
 
         failedScrapes.compute(voteOptionId) { _, existing ->
             // Failures of a previous listing say nothing about this one
-            val previous = existing?.takeIf { ListingSites.isSameListing(it.scrapeDataEvent.targetUrl, event.targetUrl) }
+            val previous =
+                existing?.takeIf {
+                    ListingSites.isSameListing(
+                        it.scrapeDataEvent.targetUrl,
+                        event.targetUrl,
+                    )
+                }
             val failureCount = (previous?.failureCount ?: 0) + 1
             val nextAttempt = now.plus(backoff(failureCount))
             log.warn {
@@ -69,7 +75,13 @@ class ScrapeRetryService(
         until: Instant,
     ) {
         failedScrapes.compute(event.voteOptionId) { _, existing ->
-            val previous = existing?.takeIf { ListingSites.isSameListing(it.scrapeDataEvent.targetUrl, event.targetUrl) }
+            val previous =
+                existing?.takeIf {
+                    ListingSites.isSameListing(
+                        it.scrapeDataEvent.targetUrl,
+                        event.targetUrl,
+                    )
+                }
             FailedScrapeEvent(
                 scrapeDataEvent = event,
                 failureCount = previous?.failureCount ?: 0,

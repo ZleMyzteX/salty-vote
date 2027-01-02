@@ -20,6 +20,12 @@ class ScrapeEventHandler(
     @Async("scrapeTaskExecutor")
     @EventListener
     fun handleScrapeEvent(event: ScrapeDataEvent): CompletableFuture<Void> {
+        // Queued as a failure, it would be retried forever
+        if (!scrapeService.canScrape(event.targetUrl)) {
+            log.debug { "Nothing to fetch for vote option ${event.voteOptionId}: ${event.targetUrl}" }
+            return CompletableFuture.completedFuture(null)
+        }
+
         log.info {
             "Got a scrape event for vote option id ${event.voteOptionId}" +
                 "\n Target Url: ${event.targetUrl}"

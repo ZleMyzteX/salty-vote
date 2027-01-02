@@ -9,7 +9,8 @@ import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.ScrapeStorageProperties
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.scrapers.AirbnbScraper
-import er.codes.saltyvote.scrape.scrapers.AirbnbTestServer
+import er.codes.saltyvote.scrape.scrapers.ListingTestServer
+import er.codes.saltyvote.scrape.scrapers.PictureDownloader
 import er.codes.saltyvote.scrape.scrapers.ScrapedData
 import er.codes.saltyvote.scrape.scrapers.ScraperStrategy
 import org.junit.jupiter.api.AfterEach
@@ -23,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ScrapeDuringPauseTest {
-    private val server = AirbnbTestServer()
+    private val server = ListingTestServer()
     private val checks = mock(AvailabilityCheckService::class.java)
     private val pauseEnd = Instant.parse("2027-01-02T12:00:00Z")
 
@@ -46,7 +47,7 @@ class ScrapeDuringPauseTest {
             ObjectMapper(),
             mock(VoteOptionExternalDataDao::class.java),
             mock(LocalPictureStoreDao::class.java),
-            listOf(AirbnbScraper(ScrapeStorageProperties(), server.client()), otherSite),
+            listOf(AirbnbScraper(PictureDownloader(ScrapeStorageProperties()), server.client()), otherSite),
             mock(LocationService::class.java),
             checks,
         )

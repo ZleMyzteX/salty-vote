@@ -63,7 +63,6 @@ dependencies {
     // scraping
     implementation("org.seleniumhq.selenium:selenium-java:4.38.0")
     implementation("org.jsoup:jsoup:1.21.2")
-    implementation("it.skrape:skrapeit:1.2.2")
     // TODO: remove
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 

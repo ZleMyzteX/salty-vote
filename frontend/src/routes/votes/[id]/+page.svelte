@@ -9,6 +9,7 @@
 	import StateMessage from '$lib/ui/StateMessage.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { dateToIso, formatDateRange, isoToDate, toStayDates, vacationDatesError } from '$lib/listingDates';
+	import { siteOf } from '$lib/listingSite';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import { DESKTOP_QUERY, routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
@@ -578,16 +579,19 @@
 									>
 										{#snippet actions()}
 											{#if option.canEdit}
-												<button
-													type="button"
-													on:click={() => handleRescrapeOption(option.id)}
-													disabled={rescrapingOptionId !== null}
-													class="btn btn-quiet btn-icon"
-													title="Fetch listing details again"
-													aria-label="Fetch details of {option.label} again"
-												>
-													<Icon name="refresh" class="size-4 {rescrapingOptionId === option.id ? 'animate-spin' : ''}" />
-												</button>
+												<!-- Nothing can be fetched from Booking.com and unknown websites -->
+												{#if siteOf(option.data?.airbnbLink)?.scraped}
+													<button
+														type="button"
+														on:click={() => handleRescrapeOption(option.id)}
+														disabled={rescrapingOptionId !== null}
+														class="btn btn-quiet btn-icon"
+														title="Fetch listing details again"
+														aria-label="Fetch details of {option.label} again"
+													>
+														<Icon name="refresh" class="size-4 {rescrapingOptionId === option.id ? 'animate-spin' : ''}" />
+													</button>
+												{/if}
 												<button
 													type="button"
 													on:click={() => startEditOption(option.id)}

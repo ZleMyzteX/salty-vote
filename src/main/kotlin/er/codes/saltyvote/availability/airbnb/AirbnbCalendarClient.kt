@@ -2,8 +2,8 @@ package er.codes.saltyvote.availability.airbnb
 
 import com.fasterxml.jackson.databind.JsonNode
 import er.codes.saltyvote.availability.AvailabilityProperties
-import er.codes.saltyvote.scrape.scrapers.AirbnbPage
-import er.codes.saltyvote.scrape.scrapers.AirbnbPageClient
+import er.codes.saltyvote.scrape.scrapers.ListingPage
+import er.codes.saltyvote.scrape.scrapers.ListingPageClient
 import er.codes.saltyvote.scrape.scrapers.StayDates
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Component
@@ -26,7 +26,7 @@ sealed interface AirbnbCalendarResult {
 
     /** Any other answer, including blocks */
     data class Failed(
-        val page: AirbnbPage,
+        val page: ListingPage,
     ) : AirbnbCalendarResult
 }
 
@@ -36,7 +36,7 @@ sealed interface AirbnbCalendarResult {
  */
 @Component
 class AirbnbCalendarClient(
-    pageClient: AirbnbPageClient,
+    pageClient: ListingPageClient,
     private val properties: AvailabilityProperties,
 ) {
     private val log = KotlinLogging.logger { }

@@ -5,10 +5,10 @@ import { test } from "node:test";
 // @ts-expect-error the project has no @types/node
 import assert from "node:assert/strict";
 import {
-  airbnbPriceText,
   checkPrice,
   formatEuro,
   samePrice,
+  sitePriceText,
   verdictTexts,
   // @ts-expect-error Node needs the extension, the project's tsconfig does not allow it
 } from "./priceCheck.ts";
@@ -16,8 +16,11 @@ import {
 const STAY = { total: 1005, guests: 4, nights: 5 };
 const kind = (entered: number | null | undefined, price = STAY) =>
   checkPrice(entered, price).kind;
-const text = (entered: number, price: Parameters<typeof airbnbPriceText>[0]) =>
-  verdictTexts(checkPrice(entered, price), price).text;
+const text = (
+  entered: number,
+  price: Parameters<typeof sitePriceText>[1],
+  site = "Airbnb"
+) => verdictTexts(site, checkPrice(entered, price), price).text;
 
 test("says nothing without a price from Airbnb", () => {
   assert.equal(checkPrice(785, undefined).kind, "noPrice");
@@ -46,7 +49,7 @@ test("never judges a price without knowing the guests", () => {
     }
     assert.equal(text(500, price), "Airbnb: €785 for 1 guest");
     assert.match(
-      verdictTexts(checkPrice(500, price), price).explanation,
+      verdictTexts("Airbnb", checkPrice(500, price), price).explanation,
       /Add them to the link/
     );
   }
@@ -115,13 +118,13 @@ test("shows the difference with its sign", () => {
 
 test("uses singular and plural", () => {
   const price = { total: 90, guests: 1, nights: 1 };
-  assert.equal(airbnbPriceText(price), "Airbnb: €90 for 1 guest");
+  assert.equal(sitePriceText("Airbnb", price), "Airbnb: €90 for 1 guest");
   assert.match(
-    verdictTexts(checkPrice(90, price), price).explanation,
+    verdictTexts("Airbnb", checkPrice(90, price), price).explanation,
     /€90 for 1 guest and 1 night,/
   );
   assert.match(
-    verdictTexts(checkPrice(1005, STAY), STAY).explanation,
+    verdictTexts("Airbnb", checkPrice(1005, STAY), STAY).explanation,
     /€1,005 for 4 guests and 5 nights,/
   );
 });
@@ -132,4 +135,30 @@ test("shows cents only when there are some", () => {
   assert.equal(samePrice(1047.2, 1047.2000000001), true);
   assert.equal(samePrice(null, 0), true);
   assert.equal(samePrice(1005, 1005.01), false);
+});
+
+test("names the website in every text", () => {
+  assert.equal(text(0, STAY, "Novasol"), "Novasol: €1,005 for 4 guests");
+  assert.equal(text(1005, STAY, "Novasol"), "Matches Novasol's price");
+  assert.equal(text(785, STAY, "Booking.com"), "Booking.com: €1,005 (+€220)");
+  assert.equal(
+    text(0, STAY, "the website"),
+    "The website: €1,005 for 4 guests"
+  );
+  assert.equal(text(1005, STAY, "the website"), "Matches the website's price");
+  assert.equal(text(785, STAY, "the website"), "The website: €1,005 (+€220)");
+});
+
+test("says what the price includes", () => {
+  const explanation = (site: string) =>
+    verdictTexts(site, checkPrice(1005, STAY), STAY).explanation;
+  assert.equal(
+    explanation("Airbnb"),
+    "Airbnb charges €1,005 for 4 guests and 5 nights, including taxes and fees."
+  );
+  assert.equal(
+    explanation("Novasol"),
+    "Novasol charges €1,005 for 4 guests and 5 nights, without costs settled on site, such as electricity or a deposit."
+  );
+  assert.match(explanation("the website"), /^The website charges €1,005/);
 });

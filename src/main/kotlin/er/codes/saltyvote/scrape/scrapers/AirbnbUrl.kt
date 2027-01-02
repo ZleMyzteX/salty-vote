@@ -1,7 +1,6 @@
 package er.codes.saltyvote.scrape.scrapers
 
 import java.net.URI
-import java.net.URLDecoder
 import java.time.LocalDate
 
 /** The dates of a stay, [checkOut] is always after [checkIn] */
@@ -24,7 +23,7 @@ data class StayGuests(
 /**
  * Recognises Airbnb links of every country domain (airbnb.com, airbnb.co.uk, airbnb.com.au, airbnb.de, ...).
  */
-object AirbnbUrl {
+object AirbnbUrl : ListingSite {
     /** The id of the website in the availability check */
     const val SITE = "airbnb"
 
@@ -34,21 +33,18 @@ object AirbnbUrl {
     // Stricter than LocalDate.parse, which also accepts years like +12027
     private val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
 
-    private val GUEST_COUNT = Regex("""\d{1,2}""")
-
-    // Far above any group that shares one listing here. More is a typo
-    private const val MAX_GUEST_COUNT = 50
-
     // App share links (/l/abc) and custom host links (/h/my-house), both lead to a listing
     private val ALIAS_PATH = Regex("""/[lh]/[^/]+/?""")
 
     fun isAirbnb(url: String): Boolean = parse(url) != null
 
+    override fun matches(url: String): Boolean = isAirbnb(url)
+
     /**
      * The URL to scrape, or null if the link does not point to a listing.
      * Room links are reduced to their id on airbnb.com: domain, dates and tracking parameters are irrelevant.
      */
-    fun toListingUrl(url: String): String? {
+    override fun toListingUrl(url: String): String? {
         val uri = parse(url) ?: return null
         val path = uri.path.orEmpty()
 
@@ -90,32 +86,9 @@ object AirbnbUrl {
         rawQuery: String,
         name: String,
     ): LocalDate? =
-        parameter(rawQuery, name)
+        queryParameter(rawQuery, name)
             ?.takeIf(ISO_DATE::matches)
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-    private fun guestCount(
-        rawQuery: String,
-        name: String,
-    ): Int =
-        parameter(rawQuery, name)
-            ?.takeIf(GUEST_COUNT::matches)
-            ?.toInt()
-            ?.takeIf { it <= MAX_GUEST_COUNT }
-            ?: 0
-
-    private fun parameter(
-        rawQuery: String,
-        name: String,
-    ): String? =
-        rawQuery
-            .split('&')
-            .firstOrNull { it.substringBefore('=') == name }
-            ?.let { URLDecoder.decode(it.substringAfter('=', ""), Charsets.UTF_8) }
-
-    private fun parse(url: String): URI? =
-        runCatching { URI(url.trim()) }
-            .getOrNull()
-            ?.takeIf { it.scheme?.lowercase() in setOf("http", "https") }
-            ?.takeIf { uri -> uri.host?.lowercase()?.let(HOST::matches) == true }
+    private fun parse(url: String): URI? = parseLink(url, HOST)
 }

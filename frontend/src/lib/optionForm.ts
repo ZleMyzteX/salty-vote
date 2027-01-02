@@ -66,12 +66,12 @@ export function optionToValues(option: {
  */
 export function validateOptionValues(values: OptionFormValues): string | null {
   if (!values.label.trim() || !values.airbnbLink.trim()) {
-    return "Label and Airbnb link are required";
+    return "Label and listing link are required";
   }
   try {
     new URL(values.airbnbLink.trim());
   } catch {
-    return "Invalid Airbnb URL";
+    return "Invalid listing link";
   }
   return null;
 }

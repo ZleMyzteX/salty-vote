@@ -5,7 +5,7 @@ import er.codes.saltyvote.jooq.tables.daos.VoteOptionsDao
 import er.codes.saltyvote.scrape.model.FailedScrapeEvent
 import er.codes.saltyvote.scrape.model.FailureType
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
-import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
+import er.codes.saltyvote.scrape.scrapers.ListingSites
 import er.codes.saltyvote.vote.model.getAirbnbLink
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.stereotype.Service
@@ -42,7 +42,13 @@ class ScrapeRetryService(
 
         failedScrapes.compute(voteOptionId) { _, existing ->
             // Failures of a previous listing say nothing about this one
-            val previous = existing?.takeIf { isSameListing(it.scrapeDataEvent.targetUrl, event.targetUrl) }
+            val previous =
+                existing?.takeIf {
+                    ListingSites.isSameListing(
+                        it.scrapeDataEvent.targetUrl,
+                        event.targetUrl,
+                    )
+                }
             val failureCount = (previous?.failureCount ?: 0) + 1
             val nextAttempt = now.plus(backoff(failureCount))
             log.warn {
@@ -69,7 +75,13 @@ class ScrapeRetryService(
         until: Instant,
     ) {
         failedScrapes.compute(event.voteOptionId) { _, existing ->
-            val previous = existing?.takeIf { isSameListing(it.scrapeDataEvent.targetUrl, event.targetUrl) }
+            val previous =
+                existing?.takeIf {
+                    ListingSites.isSameListing(
+                        it.scrapeDataEvent.targetUrl,
+                        event.targetUrl,
+                    )
+                }
             FailedScrapeEvent(
                 scrapeDataEvent = event,
                 failureCount = previous?.failureCount ?: 0,
@@ -115,6 +127,12 @@ class ScrapeRetryService(
             // Extract airbnbLink using extension function
             val airbnbLink = option.getAirbnbLink() ?: return@forEach
 
+            // No attempt could succeed. An entry of a previous link is obsolete too
+            if (!scrapeService.canScrape(airbnbLink)) {
+                failedScrapes.remove(optionId)
+                return@forEach
+            }
+
             // Skip if already in failed scrapes queue
             if (refreshQueuedLink(optionId, airbnbLink)) {
                 return@forEach
@@ -153,7 +171,7 @@ class ScrapeRetryService(
             val event = queued.scrapeDataEvent
             when {
                 event.targetUrl == currentLink -> queued
-                isSameListing(event.targetUrl, currentLink) ->
+                ListingSites.isSameListing(event.targetUrl, currentLink) ->
                     queued.copy(scrapeDataEvent = event.copy(targetUrl = currentLink))
                 else -> null
             }
@@ -178,13 +196,6 @@ class ScrapeRetryService(
             ),
         )
     }
-
-    private fun isSameListing(
-        oldLink: String,
-        newLink: String,
-    ): Boolean =
-        oldLink == newLink ||
-            AirbnbUrl.toListingUrl(oldLink)?.let { it == AirbnbUrl.toListingUrl(newLink) } ?: false
 
     /** Whether a retry is pending, no matter if it is due yet */
     fun isQueued(voteOptionId: Long): Boolean = failedScrapes.containsKey(voteOptionId)

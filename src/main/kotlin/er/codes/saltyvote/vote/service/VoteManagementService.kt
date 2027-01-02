@@ -12,6 +12,8 @@ import er.codes.saltyvote.jooq.tables.references.VOTE_OPTION_EXTERNAL_DATA
 import er.codes.saltyvote.location.service.LocationService
 import er.codes.saltyvote.scrape.model.ScrapeDataEvent
 import er.codes.saltyvote.scrape.scrapers.AirbnbUrl
+import er.codes.saltyvote.scrape.scrapers.ListingSites
+import er.codes.saltyvote.scrape.scrapers.NovasolUrl
 import er.codes.saltyvote.scrape.service.ScrapeRetryService
 import er.codes.saltyvote.scrape.service.ScrapeService
 import er.codes.saltyvote.vote.model.AirbnbVoteOptionData
@@ -275,7 +277,7 @@ class VoteManagementService(
 
         voteOptionsDao.update(option)
 
-        if (newLink != null && isSameListing(existingData.airbnbLink, newLink)) {
+        if (newLink != null && ListingSites.isSameListing(existingData.airbnbLink, newLink)) {
             // Only dates or tracking parameters changed: the scraped data still describes this listing
             dsl
                 .update(VOTE_OPTION_EXTERNAL_DATA)
@@ -335,6 +337,10 @@ class VoteManagementService(
             option.getAirbnbLink()
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option has no link")
 
+        if (!scrapeService.canScrape(link)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Details cannot be fetched from this website")
+        }
+
         val result = scrapeService.scrape(ScrapeDataEvent(link, optionId))
         if (result.postponedUntil != null) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, result.error)
@@ -376,20 +382,27 @@ class VoteManagementService(
         }
     }
 
-    // Links to other websites are accepted, but an Airbnb link has to point to a listing
+    // Links to other websites are accepted, but links of the supported ones have to point to a listing
     private fun validateListingLink(link: String) {
-        if (AirbnbUrl.isAirbnb(link) && AirbnbUrl.toListingUrl(link) == null) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "This Airbnb link does not point to a listing (expected something like airbnb.com/rooms/123)",
-            )
-        }
-    }
+        val site = ListingSites.of(link) ?: return
+        if (site.toListingUrl(link) != null) return
+        val message =
+            when (site) {
+                AirbnbUrl -> {
+                    "This Airbnb link does not point to a listing (expected something like airbnb.com/rooms/123)"
+                }
 
-    private fun isSameListing(
-        oldLink: String,
-        newLink: String,
-    ): Boolean = AirbnbUrl.toListingUrl(oldLink)?.let { it == AirbnbUrl.toListingUrl(newLink) } ?: false
+                NovasolUrl -> {
+                    "This Novasol link does not point to a holiday home " +
+                        "(expected something like novasol.com/holidayhome/cli137)"
+                }
+
+                else -> {
+                    return
+                }
+            }
+        throw ResponseStatusException(HttpStatus.BAD_REQUEST, message)
+    }
 
     private fun validateVacationDates(
         start: LocalDate?,

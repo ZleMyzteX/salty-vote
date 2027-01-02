@@ -6,6 +6,9 @@ import er.codes.saltyvote.jooq.tables.pojos.Votes
 import er.codes.saltyvote.location.LocationTestSupport
 import er.codes.saltyvote.scrape.service.ScrapeService
 import org.jooq.JSONB
+import org.junit.jupiter.api.BeforeEach
+import org.mockito.ArgumentMatchers.anyString
+import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.TestConfiguration
@@ -26,6 +29,11 @@ abstract class VoteTestSupport : LocationTestSupport() {
     @Autowired lateinit var mockMvc: MockMvc
 
     @MockitoBean lateinit var scrapeService: ScrapeService
+
+    @BeforeEach
+    fun everyLinkCanBeScraped() {
+        `when`(scrapeService.canScrape(anyString())).thenReturn(true)
+    }
 
     fun option(
         vote: Votes,

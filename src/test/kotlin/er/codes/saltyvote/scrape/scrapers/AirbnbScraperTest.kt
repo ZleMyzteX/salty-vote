@@ -11,17 +11,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AirbnbScraperTest {
-    private val server = AirbnbTestServer()
+    private val server = ListingTestServer()
 
     @AfterEach
     fun stopServer() = server.close()
 
     private fun scrape(url: String) =
-        AirbnbScraper(ScrapeStorageProperties(), server.client(Duration.ofMillis(500))).scrape(ScrapeDataEvent(url, 1))
+        AirbnbScraper(
+            PictureDownloader(ScrapeStorageProperties()),
+            server.client(Duration.ofMillis(500)),
+        ).scrape(ScrapeDataEvent(url, 1))
 
     @Test
     fun `reads the listing without its dates and with browser headers`() {
-        server.on("/rooms/123", body = AirbnbTestServer.LISTING_PAGE)
+        server.on("/rooms/123", body = ListingTestServer.LISTING_PAGE)
 
         val data = scrape("https://www.airbnb.de/rooms/123?check_in=2027-07-03&check_out=2027-07-10")
 
@@ -45,7 +48,7 @@ class AirbnbScraperTest {
 
     @Test
     fun `a block is told apart from a failure`() {
-        listOf(403, 429, 503).forEach { status ->
+        listOf(202, 403, 429, 503).forEach { status ->
             server.on(
                 "/rooms/$status",
                 status,

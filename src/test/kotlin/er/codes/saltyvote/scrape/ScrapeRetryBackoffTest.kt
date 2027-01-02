@@ -12,8 +12,10 @@ import org.jooq.JSONB
 import org.junit.jupiter.api.BeforeEach
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyLong
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.web.servlet.get
 import java.math.BigDecimal
@@ -51,6 +53,7 @@ class ScrapeRetryBackoffTest : VoteTestSupport() {
 
     @BeforeEach
     fun stubScraping() {
+        `when`(scraper.canScrape(anyString())).thenReturn(true)
         doAnswer { call ->
             scrapes += call.getArgument<ScrapeDataEvent>(0)
             result

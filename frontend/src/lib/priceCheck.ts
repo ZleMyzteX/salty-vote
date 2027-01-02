@@ -1,25 +1,27 @@
 /**
- * Compares the "Airbnb Price" someone entered with what Airbnb charges for the stay in the link.
+ * Compares the price someone entered with what the website charges for the stay in the link.
  *
  * No `$lib` imports: the tests run directly in Node.
  */
+// @ts-expect-error Node needs the extension, the project's tsconfig does not allow it
+import { sentenceStart } from "./listingSite.ts";
 
-/** Like the generated StayPriceDto: EUR for the whole stay, including taxes and fees. */
+/** Like the generated StayPriceDto: EUR for the whole stay. */
 export interface StayPrice {
   total: number;
-  /** Missing if the link does not say; Airbnb's price is then the one for 1 guest */
+  /** Missing if the link does not say; the website's price is then the one for 1 guest */
   guests?: number | null;
   nights: number;
 }
 
 export type PriceVerdict =
-  /** Airbnb gave no price, so there is nothing to say */
+  /** The website gave no price, so there is nothing to say */
   | { kind: "noPrice" }
   | { kind: "notEntered" }
   | { kind: "guestsUnknown" }
   | { kind: "matches" }
   | { kind: "perNight" }
-  /** In EUR, positive if Airbnb charges more than entered */
+  /** In EUR, positive if the website charges more than entered */
   | { kind: "differs"; difference: number };
 
 // Whole cents: 1007.1 - 987.35 is not exactly 19.75, which would decide wrongly at the limit
@@ -64,9 +66,9 @@ export function guestsKnown(price: StayPrice): boolean {
 /**
  * The first match wins.
  *
- * Equal means a difference of at most €2 or 2 % of Airbnb's price, whichever is larger. Airbnb's price is the
+ * Equal means a difference of at most €2 or 2 % of the website's price, whichever is larger. That price is the
  * base because it is the correct one: the limit then does not depend on how wrong the entered price is.
- * A price per night has the same tolerance, based on Airbnb's price per night. For one night this is the same
+ * A price per night has the same tolerance, based on the website's price per night. For one night this is the same
  * comparison, so it always counts as "matches".
  */
 export function checkPrice(
@@ -98,14 +100,18 @@ function count(amount: number, unit: string): string {
   return `${amount} ${unit}${amount === 1 ? "" : "s"}`;
 }
 
-/** "Airbnb: €1,005 for 4 guests" */
-export function airbnbPriceText(price: StayPrice): string {
+/** "Airbnb: €1,005 for 4 guests"; `site` is a name as siteName gives it */
+export function sitePriceText(site: string, price: StayPrice): string {
   const guests = guestsKnown(price) ? price.guests! : 1;
-  return `Airbnb: ${formatEuro(price.total)} for ${count(guests, "guest")}`;
+  return `${sentenceStart(site)}: ${formatEuro(price.total)} for ${count(
+    guests,
+    "guest"
+  )}`;
 }
 
 /** What to show next to the entered price, and the explanation for the tooltip. */
 export function verdictTexts(
+  site: string,
   verdict: PriceVerdict,
   price: StayPrice
 ): { text: string; explanation: string } {
@@ -114,7 +120,14 @@ export function verdictTexts(
     guestsKnown(price) ? price.guests! : 1,
     "guest"
   )} and ${count(price.nights, "night")}`;
-  const charges = `Airbnb charges ${total} ${stay}, including taxes and fees.`;
+  // Novasol's price leaves out what depends on the stay itself
+  const included =
+    site === "Novasol"
+      ? "without costs settled on site, such as electricity or a deposit"
+      : "including taxes and fees";
+  const charges = `${sentenceStart(
+    site
+  )} charges ${total} ${stay}, ${included}.`;
   const addGuests =
     "The link does not say how many guests. Add them to the link to compare the price.";
 
@@ -123,16 +136,16 @@ export function verdictTexts(
       return { text: "", explanation: "" };
     case "notEntered":
       return {
-        text: airbnbPriceText(price),
+        text: sitePriceText(site, price),
         explanation: guestsKnown(price) ? charges : `${charges} ${addGuests}`,
       };
     case "guestsUnknown":
       return {
-        text: airbnbPriceText(price),
+        text: sitePriceText(site, price),
         explanation: `${charges} ${addGuests}`,
       };
     case "matches":
-      return { text: "Matches Airbnb's price", explanation: charges };
+      return { text: `Matches ${site}'s price`, explanation: charges };
     case "perNight":
       return {
         text: `per night, ${total} in total`,
@@ -142,7 +155,7 @@ export function verdictTexts(
       const sign = verdict.difference < 0 ? "−" : "+";
       const amount = formatEuro(Math.abs(verdict.difference));
       return {
-        text: `Airbnb: ${total} (${sign}${amount})`,
+        text: `${sentenceStart(site)}: ${total} (${sign}${amount})`,
         explanation: `${charges} That is ${amount} ${
           verdict.difference < 0 ? "less" : "more"
         } than entered.`,

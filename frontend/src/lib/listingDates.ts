@@ -198,9 +198,7 @@ function parseLink(
   url: string
 ): { info: ListingSite; site: DateSite; url: URL } | null {
   const info = siteOf(url);
-  return info
-    ? { info, site: SITES[info.id], url: new URL(url.trim()) }
-    : null;
+  return info ? { info, site: SITES[info.id], url: new URL(url.trim()) } : null;
 }
 
 /** The dates in a listing link, or null if they are missing or invalid or the site is unknown. */

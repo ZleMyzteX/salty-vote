@@ -15,10 +15,6 @@ export function listingUrl(option: Listing): string | undefined {
   return option.externalData?.sourceUrl || option.data?.airbnbLink || undefined;
 }
 
-export function platformName(url: string | undefined): string {
-  return url?.toLowerCase().includes("novasol") ? "Novasol" : "Airbnb";
-}
-
 export function ratingText(
   data: AirbnbExternalDataDto | undefined | null
 ): string {

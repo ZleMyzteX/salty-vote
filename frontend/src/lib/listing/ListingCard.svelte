@@ -2,13 +2,14 @@
 	import type { Snippet } from 'svelte';
 	import DatesMismatchChip from '$lib/DatesMismatchChip.svelte';
 	import type { StayDates } from '$lib/listingDates';
+	import { siteName, siteOf } from '$lib/listingSite';
 	import Icon from '$lib/ui/Icon.svelte';
 	import type { LightboxPicture } from '$lib/ui/pictureViewer.svelte';
 	import type { AirbnbVoteOptionEnrichedDto } from '../../generated/models';
 	import ListingFacts from './ListingFacts.svelte';
 	import ListingPhoto from './ListingPhoto.svelte';
 	import ListingStatus from './ListingStatus.svelte';
-	import { listingUrl, platformName, ratingText } from './listing';
+	import { listingUrl, ratingText } from './listing';
 
 	/**
 	 * The one way an option is shown: picture first, then name, availability, price and journey.
@@ -44,6 +45,7 @@
 	} = $props();
 
 	const url = $derived(listingUrl(option));
+	const site = $derived(siteOf(url));
 	const external = $derived(option.externalData);
 	const data = $derived(option.data);
 </script>
@@ -69,6 +71,7 @@
 			</div>
 
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted">
+				{#if site}<span class="badge">{site.name}</span>{/if}
 				{#if external}
 					<span class="inline-flex items-center gap-1.5"><Icon name="star" /> {ratingText(external)}</span>
 				{/if}
@@ -107,7 +110,7 @@
 
 			{#if url}
 				<a href={url} target="_blank" rel="noopener noreferrer" class="link inline-flex min-h-8 items-center gap-1.5 text-sm">
-					View on {platformName(url)}
+					View on {siteName(url)}
 					<Icon name="external" />
 				</a>
 			{/if}

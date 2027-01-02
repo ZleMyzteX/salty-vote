@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDateRange, linkDates, type StayDates } from '$lib/listingDates';
+	import { sentenceStart, siteName, siteOf } from '$lib/listingSite';
 	import { formatMoment, timeAgo } from '$lib/time';
 	import Tooltip from '$lib/ui/Tooltip.svelte';
 	import type { OptionAvailabilityDto, OptionAvailabilityDtoStatusEnum } from '../../generated/models';
@@ -25,6 +26,7 @@
 	function displayOf(status: OptionAvailabilityDtoStatusEnum, dates: StayDates | null): Display | null {
 		// Share links can lead to dates that are not in the link itself
 		const stay = dates ? formatDateRange(dates) : 'the dates of the link';
+		const site = siteName(link);
 		switch (status) {
 			case 'FREE':
 				return { dot: 'bg-good', text: 'Available', explanation: `Free for ${stay}.` };
@@ -40,15 +42,18 @@
 				return {
 					dot: 'bg-bad',
 					text: 'Not bookable for these dates',
-					explanation: `Not bookable for ${stay}: ruled out by the minimum or maximum stay, or by the arrival or departure day.`
+					explanation:
+						siteOf(link)?.id === 'novasol'
+							? `Not bookable for ${stay}: ruled out by the minimum or maximum stay, by the arrival or departure day, or because pets are not allowed.`
+							: `Not bookable for ${stay}: ruled out by the minimum or maximum stay, or by the arrival or departure day.`
 				};
 			case 'GONE':
-				return { dot: 'bg-bad', text: 'No longer on Airbnb', explanation: 'The listing was removed from Airbnb.' };
+				return { dot: 'bg-bad', text: `No longer on ${site}`, explanation: `The listing was removed from ${site}.` };
 			case 'UNREACHABLE':
 				return {
 					dot: 'bg-warn',
 					text: 'Could not be checked',
-					explanation: dates ? `Airbnb gave no answer for ${stay}.` : 'Airbnb gave no answer.'
+					explanation: `${sentenceStart(site)} gave no answer${dates ? ` for ${stay}` : ''}.`
 				};
 			default:
 				// A status that a newer server knows and this page does not

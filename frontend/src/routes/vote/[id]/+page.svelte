@@ -8,12 +8,13 @@
 	import ListingCard from '$lib/listing/ListingCard.svelte';
 	import ListingFacts from '$lib/listing/ListingFacts.svelte';
 	import ListingPhoto from '$lib/listing/ListingPhoto.svelte';
-	import { listingPictures, listingUrl, platformName } from '$lib/listing/listing';
+	import { listingPictures, listingUrl } from '$lib/listing/listing';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import StateMessage from '$lib/ui/StateMessage.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { dateToIso, formatDateRange, toStayDates } from '$lib/listingDates';
+	import { siteName } from '$lib/listingSite';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import { DESKTOP_QUERY, routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
@@ -895,7 +896,7 @@
 											<button type="button" on:click={() => selectedOption && showInList(selectedOption.id)} class="link min-h-11">Show in list</button>
 											{#if url}
 												<a href={url} target="_blank" rel="noopener noreferrer" class="link inline-flex min-h-11 items-center gap-1.5">
-													View on {platformName(url)} <Icon name="external" />
+													View on {siteName(url)} <Icon name="external" />
 												</a>
 											{/if}
 										</div>

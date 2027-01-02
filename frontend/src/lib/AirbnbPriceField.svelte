@@ -4,7 +4,7 @@
 	import { createInstantCheck, usablePrice, type CheckState } from '$lib/instantCheck';
 	import ListingStatus from '$lib/listing/ListingStatus.svelte';
 	import { checkTarget } from '$lib/listingDates';
-	import { airbnbPriceText, formatEuro, guestsKnown, samePrice } from '$lib/priceCheck';
+	import { formatEuro, guestsKnown, samePrice, sitePriceText } from '$lib/priceCheck';
 	import Icon from '$lib/ui/Icon.svelte';
 	import type { OptionAvailabilityDto } from '../generated/models';
 
@@ -99,7 +99,7 @@
 			{/if}
 			{#if availability.price}
 				<p class="mt-1">
-					{airbnbPriceText(availability.price)}{#if !guestsKnown(availability.price)}. Pick the guests on Airbnb before
+					{sitePriceText(siteName(link), availability.price)}{#if !guestsKnown(availability.price)}. Pick the guests on Airbnb before
 						copying the link.{/if}
 				</p>
 			{/if}

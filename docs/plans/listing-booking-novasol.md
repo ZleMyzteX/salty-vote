@@ -1,6 +1,6 @@
 # Plan: Novasol and Booking.com listings
 
-Status: ready for implementation · Builds on `listing-availability-check.md` and `listing-price-check.md` · Repo: `salty-vote`
+Status: implemented on `feat/booking-novasol`, not deployed (WP6) · Builds on `listing-availability-check.md` and `listing-price-check.md` · Repo: `salty-vote`
 
 ## 1. Goal
 

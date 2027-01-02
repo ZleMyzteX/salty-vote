@@ -22,7 +22,7 @@ const SITES: { host: RegExp; site: ListingSite }[] = [
     site: { id: "airbnb", name: "Airbnb", checked: true, scraped: true },
   },
   {
-    host: /^(?:[a-z0-9-]+\.)?(?:novasol\.(?:com|co\.uk|us|dk|de|at|hr|it|no|nl|pl|se)|novasol-vacances\.fr|novasol-vacaciones\.es)$/,
+    host: /^(?:www\.)?(?:novasol\.(?:com|co\.uk|us|dk|de|at|hr|it|no|nl|pl|se)|novasol-vacances\.fr|novasol-vacaciones\.es)$/,
     site: { id: "novasol", name: "Novasol", checked: true, scraped: true },
   },
   {

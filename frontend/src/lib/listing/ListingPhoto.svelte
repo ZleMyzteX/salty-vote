@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { optionPictureUrl } from '$lib/apiHelpers';
 	import { siteOf } from '$lib/listingSite';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { openLightbox, type LightboxPicture } from '$lib/ui/pictureViewer.svelte';
-	import { listingPictures, type Listing } from './listing';
+	import { listingPictures, savedPicture, type Listing } from './listing';
 
 	/** The listing's picture; fills its container, which sets the size. Opens full size when clicked. */
 	let {
@@ -20,7 +19,7 @@
 
 	// From other websites, nothing will ever arrive
 	const fetching = $derived(!option.externalData && siteOf(option.data?.airbnbLink)?.scraped === true);
-	const src = $derived(option.externalData?.hasPictureDownloaded ? optionPictureUrl(option.id) : null);
+	const src = $derived(savedPicture(option)?.url ?? null);
 	// Kept per address, so another picture in the same place starts fresh
 	let loadedSrc = $state<string | null>(null);
 	let failedSrc = $state<string | null>(null);

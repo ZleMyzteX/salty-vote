@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
+	import { getEnrichedVoteApi, getVoteApi, handleApiError } from '$lib/apiHelpers';
+	import CoverPictureField from '$lib/CoverPictureField.svelte';
+	import type { PictureDraft } from '$lib/coverPicture';
+	import { saveCoverPicture } from '$lib/saveCoverPicture';
 	import ListingPriceField from '$lib/ListingPriceField.svelte';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -22,6 +25,8 @@
 		flightNeeded: boolean;
 		airbnbPrice: number;
 		airbnbLink: string;
+		// Saved separately, after the vote
+		picture: PictureDraft;
 	}
 
 	// Form state
@@ -66,7 +71,8 @@
 			country: '',
 			flightNeeded: false,
 			airbnbPrice: 0,
-			airbnbLink: ''
+			airbnbLink: '',
+			picture: { kind: 'keep' }
 		};
 	}
 
@@ -117,6 +123,19 @@
 		return true;
 	}
 
+	/** The vote exists by now, so a failure is only reported: creating it again would make a second one */
+	async function savePictures(voteId: number, pictures: PictureDraft[]) {
+		if (pictures.every((picture) => picture.kind === 'keep')) return;
+		try {
+			const vote = await getEnrichedVoteApi().getEnrichedAirbnbVote({ voteId });
+			// Options are saved in the order of the form, so their ids have it too
+			const optionIds = vote.options.map((option) => option.id).sort((a, b) => a - b);
+			for (const [index, picture] of pictures.entries()) await saveCoverPicture(voteId, optionIds[index], picture);
+		} catch (err) {
+			alert(`The vote was created, but its pictures were not saved: ${await handleApiError(err)}`);
+		}
+	}
+
 	async function handleSubmit(event: Event) {
 		event.preventDefault();
 
@@ -131,9 +150,8 @@
 			const voteApi = getVoteApi();
 
 			// Filter out empty options and convert to DTO format
-			const validOptions = options
-				.filter(opt => opt.label.trim() && opt.airbnbLink.trim())
-				.map((opt, index): AirbnbVoteOptionDto => ({
+			const filledOptions = options.filter(opt => opt.label.trim() && opt.airbnbLink.trim());
+			const validOptions = filledOptions.map((opt, index): AirbnbVoteOptionDto => ({
 					label: opt.label.trim(),
 					description: opt.description.trim(),
 					benefits: opt.benefits.trim(),
@@ -174,6 +192,8 @@
 			const response = await voteApi.createNewAirbnbVote({
 				createAirbnbVoteDto: voteCreation
 			});
+
+			await savePictures(response.voteId, filledOptions.map(opt => opt.picture));
 
 			success = true;
 			createdVoteId = response.voteId;
@@ -309,6 +329,11 @@
 									onLinkChange={(link) => (options[index].airbnbLink = link)}
 									onUseAsVacationDates={useAsVacationDates}
 								/>
+							</div>
+
+							<div>
+								<span class="field-label">Cover picture</span>
+								<CoverPictureField bind:draft={option.picture} disabled={loading} />
 							</div>
 
 							<div class="grid gap-4 sm:grid-cols-2">

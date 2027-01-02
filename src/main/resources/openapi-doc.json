@@ -330,6 +330,90 @@
                 }
             }
         },
+        "/api/v1/votes/{voteId}/options/{optionId}/picture": {
+            "post": {
+                "tags": [
+                    "option-picture-controller"
+                ],
+                "operationId": "uploadOptionPicture",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "required": [
+                                    "file"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {}
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "option-picture-controller"
+                ],
+                "operationId": "deleteOptionPicture",
+                "parameters": [
+                    {
+                        "name": "voteId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    {
+                        "name": "optionId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {}
+                    }
+                }
+            }
+        },
         "/api/v1/votes/{voteId}/collaborators": {
             "get": {
                 "tags": [
@@ -1929,6 +2013,10 @@
                     },
                     "availability": {
                         "$ref": "#/components/schemas/OptionAvailabilityDto"
+                    },
+                    "uploadedPictureVersion": {
+                        "type": "integer",
+                        "format": "int64"
                     }
                 },
                 "required": [

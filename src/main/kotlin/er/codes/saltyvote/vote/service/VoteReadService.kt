@@ -32,6 +32,7 @@ class VoteReadService(
     private val userDao: UserDao,
     private val locationService: LocationService,
     private val availabilityReadService: AvailabilityReadService,
+    private val optionPictureService: OptionPictureService,
 ) {
     fun getAirbnbVoteById(voteId: Long): VoteWithAirbnbOptionsDto {
         val vote =
@@ -89,6 +90,7 @@ class VoteReadService(
         val externalDataMap = voteExternalDataService.getExternalDataForOptions(optionIds)
         val locations = locationService.getLocationsForOptions(optionIds)
         val availability = availabilityReadService.forOptions(vote, options)
+        val uploadedPictures = optionPictureService.versionsOf(optionIds)
 
         // Shuffle options for random ordering when voting (not for creators/collaborators who are managing)
         val displayOptions = if (!access.isManager) options.shuffled() else options
@@ -120,6 +122,7 @@ class VoteReadService(
                         externalData = externalDataMap[option.id],
                         location = locations[option.id],
                         availability = availability[option.id],
+                        uploadedPictureVersion = uploadedPictures[option.id],
                         isMine = access.isMine(option),
                         canEdit = access.canEdit(option),
                         createdByUsername = usernames[option.createdBy],

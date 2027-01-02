@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteSubmissionApi, handleApiError } from '$lib/apiHelpers';
+	import { savedPicture } from '$lib/listing/listing';
 	import ListingPhoto from '$lib/listing/ListingPhoto.svelte';
 	import { dateToIso, formatDateRange, toStayDates } from '$lib/listingDates';
 	import Icon from '$lib/ui/Icon.svelte';
@@ -92,7 +93,7 @@
 	}
 
 	function photosOf(detail: VoteWithEnrichedAirbnbOptionsDto | null | undefined, max: number) {
-		return (detail?.options ?? []).filter((option) => option.externalData?.hasPictureDownloaded).slice(0, max);
+		return (detail?.options ?? []).filter((option) => savedPicture(option)).slice(0, max);
 	}
 
 	function datesOf(detail: VoteWithEnrichedAirbnbOptionsDto | null | undefined): string | null {

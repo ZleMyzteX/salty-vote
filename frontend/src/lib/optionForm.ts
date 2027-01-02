@@ -4,6 +4,7 @@ import type {
   OptionLocationDto,
   UpdateVoteOptionDto,
 } from "../generated/models";
+import type { PictureDraft } from "./coverPicture";
 import { toDraft, type LocationDraft } from "./map/location";
 
 /**
@@ -22,6 +23,8 @@ export interface OptionFormValues {
   totalPrice: number;
   // Saved separately, after the option itself (a new option has no id before)
   location: LocationDraft | null;
+  // Saved separately too, for the same reason
+  picture: PictureDraft;
 }
 
 export function emptyOptionValues(): OptionFormValues {
@@ -37,6 +40,7 @@ export function emptyOptionValues(): OptionFormValues {
     airbnbPrice: 0,
     totalPrice: 0,
     location: null,
+    picture: { kind: "keep" },
   };
 }
 
@@ -58,6 +62,7 @@ export function optionToValues(option: {
     airbnbPrice: data?.airbnbPrice || 0,
     totalPrice: data?.totalPrice || 0,
     location: toDraft(option.location),
+    picture: { kind: "keep" },
   };
 }
 

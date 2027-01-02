@@ -3,13 +3,14 @@
 	import { onMount, tick } from 'svelte';
 	import { getEnrichedVoteApi, getVoteApi, getVoteCollaboratorApi, getUserApi, handleApiError } from '$lib/apiHelpers';
 	import ListingCard from '$lib/listing/ListingCard.svelte';
-	import { listingPictures } from '$lib/listing/listing';
+	import { listingPictures, savedPicture } from '$lib/listing/listing';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import StateMessage from '$lib/ui/StateMessage.svelte';
 	import OptionForm from '$lib/OptionForm.svelte';
 	import { dateToIso, formatDateRange, isoToDate, toStayDates, vacationDatesError } from '$lib/listingDates';
 	import { siteOf } from '$lib/listingSite';
+	import { saveCoverPicture } from '$lib/saveCoverPicture';
 	import { optionToValues, toAddDto, toUpdateDto, type OptionFormValues } from '$lib/optionForm';
 	import VoteMap from '$lib/map/VoteMap.svelte';
 	import { DESKTOP_QUERY, routePoller, saveOptionLocation, travelOrigin } from '$lib/map/location';
@@ -189,6 +190,7 @@
 
 		try {
 			const created = await getVoteApi().addVoteOption({ voteId, airbnbVoteOptionDto: toAddDto(values) });
+			if (created.optionId != null) await saveCoverPicture(voteId, created.optionId, values.picture);
 			if (created.optionId != null && (await saveOptionLocation(voteId, created.optionId, null, values.location))) {
 				refreshRoutesSoon();
 			}
@@ -258,6 +260,7 @@
 				optionId: editingOptionId,
 				updateVoteOptionDto: toUpdateDto(values)
 			});
+			await saveCoverPicture(voteId, editingOptionId, values.picture);
 			const previous = vote?.options.find((o) => o.id === editingOptionId)?.location;
 			if (await saveOptionLocation(voteId, editingOptionId, previous, values.location)) refreshRoutesSoon();
 
@@ -561,6 +564,7 @@
 											initial={optionToValues(option)}
 											savedLocation={option.location}
 											savedAvailability={option.availability}
+											savedPicture={savedPicture(option)}
 											{vacationDates}
 											submitting={updatingOption}
 											error={editOptionError}

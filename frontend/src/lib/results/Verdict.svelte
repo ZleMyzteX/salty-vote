@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Listing } from '$lib/listing/listing';
+	import { savedPicture, type Listing } from '$lib/listing/listing';
 	import ListingPhoto from '$lib/listing/ListingPhoto.svelte';
 	import ListingPrice from '$lib/listing/ListingPrice.svelte';
 	import ListingStatus from '$lib/listing/ListingStatus.svelte';
@@ -93,7 +93,7 @@
 
 <section class="card overflow-hidden md:grid {winner ? 'md:grid-cols-[2fr_3fr]' : ''}" aria-label="Verdict">
 	{#if winner}
-		<div class="{winner.externalData?.hasPictureDownloaded ? 'aspect-[2/1]' : 'h-24'} relative md:aspect-auto md:h-auto md:min-h-72">
+		<div class="{savedPicture(winner) ? 'aspect-[2/1]' : 'h-24'} relative md:aspect-auto md:h-auto md:min-h-72">
 			<div class="absolute inset-0"><ListingPhoto option={winner} {gallery} /></div>
 		</div>
 	{/if}

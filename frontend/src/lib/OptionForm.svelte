@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { emptyOptionValues, validateOptionValues, type OptionFormValues } from '$lib/optionForm';
-	import AirbnbPriceField from '$lib/AirbnbPriceField.svelte';
+	import ListingPriceField from '$lib/ListingPriceField.svelte';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import type { StayDates } from '$lib/listingDates';
 	import LocationEditor from '$lib/map/LocationEditor.svelte';
@@ -57,8 +57,8 @@
 		</label>
 		<div>
 			<label class="block">
-				<span class="field-label">Airbnb link *</span>
-				<input type="url" bind:value={values.airbnbLink} placeholder="https://www.airbnb.com/..." class="field" />
+				<span class="field-label">Listing link *</span>
+				<input type="url" bind:value={values.airbnbLink} placeholder="Airbnb, Novasol or Booking.com link" class="field" />
 			</label>
 			<LinkDatesHint
 				link={values.airbnbLink}
@@ -72,7 +72,7 @@
 	<div class="border-t border-line pt-5">
 		<h4 class="mb-3 font-semibold">Price and journey</h4>
 		<div class="grid gap-4 @md:grid-cols-2">
-			<AirbnbPriceField
+			<ListingPriceField
 				link={values.airbnbLink}
 				bind:price={values.airbnbPrice}
 				{savedAvailability}

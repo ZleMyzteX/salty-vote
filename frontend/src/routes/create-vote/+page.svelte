@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { getVoteApi, handleApiError } from '$lib/apiHelpers';
-	import AirbnbPriceField from '$lib/AirbnbPriceField.svelte';
+	import ListingPriceField from '$lib/ListingPriceField.svelte';
 	import LinkDatesHint from '$lib/LinkDatesHint.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
@@ -100,7 +100,7 @@
 		const validOptions = filledOptions.filter(opt => opt.label.trim() && opt.airbnbLink.trim());
 
 		if (validOptions.length < filledOptions.length) {
-			error = 'Every option needs both a label and an Airbnb link (or remove it)';
+			error = 'Every option needs both a label and a listing link (or remove it)';
 			return false;
 		}
 
@@ -109,7 +109,7 @@
 			try {
 				new URL(opt.airbnbLink);
 			} catch {
-				error = `Invalid Airbnb URL for option "${opt.label}"`;
+				error = `Invalid listing link for option "${opt.label}"`;
 				return false;
 			}
 		}
@@ -293,11 +293,11 @@
 							</label>
 							<div>
 								<label class="block">
-									<span class="field-label">Airbnb link *</span>
+									<span class="field-label">Listing link *</span>
 									<input
 										type="url"
 										bind:value={option.airbnbLink}
-										placeholder="https://www.airbnb.com/..."
+										placeholder="Airbnb, Novasol or Booking.com link"
 										disabled={loading}
 										class="field"
 									/>
@@ -312,7 +312,7 @@
 							</div>
 
 							<div class="grid gap-4 sm:grid-cols-2">
-								<AirbnbPriceField link={option.airbnbLink} bind:price={option.airbnbPrice} disabled={loading} />
+								<ListingPriceField link={option.airbnbLink} bind:price={option.airbnbPrice} disabled={loading} />
 								<label class="block">
 									<span class="field-label">Total price per person (€)</span>
 									<input type="number" step="0.01" bind:value={option.totalPrice} placeholder="0.00" disabled={loading} class="field" />

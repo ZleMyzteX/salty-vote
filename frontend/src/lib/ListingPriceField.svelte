@@ -4,12 +4,13 @@
 	import { createInstantCheck, usablePrice, type CheckState } from '$lib/instantCheck';
 	import ListingStatus from '$lib/listing/ListingStatus.svelte';
 	import { checkTarget } from '$lib/listingDates';
+	import { siteName, siteOf } from '$lib/listingSite';
 	import { formatEuro, guestsKnown, samePrice, sitePriceText } from '$lib/priceCheck';
 	import Icon from '$lib/ui/Icon.svelte';
 	import type { OptionAvailabilityDto } from '../generated/models';
 
 	/**
-	 * The "Airbnb price" input. Checks the form's link on Airbnb when it changes, shows the answer and fills in
+	 * The price input for the listing. Checks the form's link on its website when it changes, shows the answer and fills in
 	 * the price unless one was typed. Never holds up saving.
 	 */
 	let {
@@ -45,7 +46,8 @@
 	let current = $state.raw<CheckState>(check.initialState);
 
 	const availability = $derived(current.kind === 'answered' ? current.availability : undefined);
-	const airbnbPrice = $derived(usablePrice(current));
+	const sitePrice = $derived(usablePrice(current));
+	const site = $derived(siteName(link));
 
 	$effect(() => {
 		const newLink = link;
@@ -62,7 +64,7 @@
 		input.select();
 	}
 
-	function useAirbnbPrice() {
+	function useSitePrice() {
 		// The button disappears, so its focus needs a new place
 		input.focus();
 		check.usePrice();
@@ -71,7 +73,7 @@
 
 <div>
 	<label class="block">
-		<span class="field-label">Airbnb price (€)</span>
+		<span class="field-label">{siteOf(link)?.name ?? 'Listing'} price (€)</span>
 		<input
 			bind:this={input}
 			type="number"
@@ -84,12 +86,12 @@
 			class="field"
 		/>
 	</label>
-	<p id="{id}-help" class="mt-1.5 text-sm text-faint">What Airbnb charges for the stay, without travel</p>
+	<p id="{id}-help" class="mt-1.5 text-sm text-faint">What {site} charges for the stay, without travel</p>
 
 	<!-- Always present, so screen readers announce an answer that appears later -->
 	<div aria-live="polite" class="text-sm text-muted">
 		{#if current.kind === 'checking'}
-			<p class="mt-2 flex items-center gap-2"><Icon name="refresh" class="size-4 animate-spin" /> Checking on Airbnb…</p>
+			<p class="mt-2 flex items-center gap-2"><Icon name="refresh" class="size-4 animate-spin" /> Checking on {site}…</p>
 		{:else if current.kind === 'later'}
 			<p class="mt-2 flex items-center gap-2"><Icon name="clock" /> Will be checked later</p>
 		{:else if availability}
@@ -99,15 +101,15 @@
 			{/if}
 			{#if availability.price}
 				<p class="mt-1">
-					{sitePriceText(siteName(link), availability.price)}{#if !guestsKnown(availability.price)}. Pick the guests on Airbnb before
+					{sitePriceText(siteName(link), availability.price)}{#if !guestsKnown(availability.price)}. Pick the guests on {site} before
 						copying the link.{/if}
 				</p>
 			{/if}
 		{/if}
 	</div>
-	{#if airbnbPrice !== null && !samePrice(price, airbnbPrice)}
-		<button type="button" {disabled} onclick={useAirbnbPrice} class="link inline-flex min-h-11 items-center text-left text-sm disabled:opacity-50">
-			Use Airbnb's price ({formatEuro(airbnbPrice)})
+	{#if sitePrice !== null && !samePrice(price, sitePrice)}
+		<button type="button" {disabled} onclick={useSitePrice} class="link inline-flex min-h-11 items-center text-left text-sm disabled:opacity-50">
+			Use {site}'s price ({formatEuro(sitePrice)})
 		</button>
 	{/if}
 </div>

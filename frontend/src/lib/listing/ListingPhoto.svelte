@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { optionPictureUrl } from '$lib/apiHelpers';
+	import { siteOf } from '$lib/listingSite';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { openLightbox, type LightboxPicture } from '$lib/ui/pictureViewer.svelte';
 	import { listingPictures, type Listing } from './listing';
@@ -17,6 +18,8 @@
 		zoom?: boolean;
 	} = $props();
 
+	// From other websites, nothing will ever arrive
+	const fetching = $derived(!option.externalData && siteOf(option.data?.airbnbLink)?.scraped === true);
 	const src = $derived(option.externalData?.hasPictureDownloaded ? optionPictureUrl(option.id) : null);
 	// Kept per address, so another picture in the same place starts fresh
 	let loadedSrc = $state<string | null>(null);
@@ -61,6 +64,6 @@
 {:else}
 	<span class="flex size-full flex-col items-center justify-center gap-1 bg-raised p-2 text-center text-xs text-faint">
 		<Icon name="image" class="size-6" />
-		{#if zoom}{option.externalData ? 'No picture available' : 'Fetching listing details…'}{/if}
+		{#if zoom}{fetching ? 'Fetching listing details…' : 'No picture available'}{/if}
 	</span>
 {/if}

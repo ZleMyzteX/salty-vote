@@ -337,6 +337,10 @@ class VoteManagementService(
             option.getAirbnbLink()
                 ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Option has no link")
 
+        if (!scrapeService.canScrape(link)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Details cannot be fetched from this website")
+        }
+
         val result = scrapeService.scrape(ScrapeDataEvent(link, optionId))
         if (result.postponedUntil != null) {
             throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, result.error)

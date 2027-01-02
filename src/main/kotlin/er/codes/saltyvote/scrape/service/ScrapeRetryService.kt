@@ -127,6 +127,12 @@ class ScrapeRetryService(
             // Extract airbnbLink using extension function
             val airbnbLink = option.getAirbnbLink() ?: return@forEach
 
+            // No attempt could succeed. An entry of a previous link is obsolete too
+            if (!scrapeService.canScrape(airbnbLink)) {
+                failedScrapes.remove(optionId)
+                return@forEach
+            }
+
             // Skip if already in failed scrapes queue
             if (refreshQueuedLink(optionId, airbnbLink)) {
                 return@forEach

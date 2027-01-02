@@ -29,13 +29,18 @@ class ScrapeService(
 ) {
     private val log = KotlinLogging.logger { }
 
+    /** Whether details can be fetched from the link's website at all. Trying again does not help if not */
+    fun canScrape(url: String): Boolean = scraperFor(url) != null
+
+    private fun scraperFor(url: String): ScraperStrategy? = scrapers.firstOrNull { it.canHandle(url) }
+
     /**
      * Requests the listing's page, unless the website is paused after a block. Every scrape goes through here, whether
      * it was caused by saving, a retry or a manual refresh. Must not be called within a transaction.
      */
     fun scrape(target: ScrapeDataEvent): ScrapeResult {
         // Select the appropriate scraper based on URL
-        val scraper = scrapers.firstOrNull { it.canHandle(target.targetUrl) }
+        val scraper = scraperFor(target.targetUrl)
 
         if (scraper == null) {
             log.warn { "No scraper found for target url ${target.targetUrl}" }
@@ -159,7 +164,7 @@ class ScrapeService(
 
             // Find the appropriate scraper based on source URL
             val sourceUrl = externalData.sourceUrl ?: ""
-            val scraper = scrapers.firstOrNull { it.canHandle(sourceUrl) }
+            val scraper = scraperFor(sourceUrl)
 
             if (scraper == null) {
                 log.warn { "No scraper found for source URL: $sourceUrl" }

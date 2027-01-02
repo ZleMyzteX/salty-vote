@@ -1,6 +1,7 @@
 apis/EnrichedVoteControllerApi.ts
 apis/ListingCheckControllerApi.ts
 apis/LocationControllerApi.ts
+apis/OptionPictureControllerApi.ts
 apis/UserControllerApi.ts
 apis/VoteCollaboratorControllerApi.ts
 apis/VoteCreationControllerApi.ts

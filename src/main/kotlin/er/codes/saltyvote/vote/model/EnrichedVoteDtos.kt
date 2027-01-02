@@ -33,6 +33,8 @@ data class AirbnbVoteOptionEnrichedDto(
     val location: OptionLocationDto? = null,
     // Null means no dot: not supported, not checked yet, nothing to check, or switched off
     val availability: OptionAvailabilityDto? = null,
+    // Changes with every upload, so that browsers load the new picture; null without an uploaded one
+    val uploadedPictureVersion: Long? = null,
 )
 
 /**

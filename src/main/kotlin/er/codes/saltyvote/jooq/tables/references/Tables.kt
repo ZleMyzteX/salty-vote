@@ -12,6 +12,7 @@ import er.codes.saltyvote.jooq.tables.VoteCollaborators
 import er.codes.saltyvote.jooq.tables.VoteOptionAvailability
 import er.codes.saltyvote.jooq.tables.VoteOptionExternalData
 import er.codes.saltyvote.jooq.tables.VoteOptionLocation
+import er.codes.saltyvote.jooq.tables.VoteOptionPicture
 import er.codes.saltyvote.jooq.tables.VoteOptions
 import er.codes.saltyvote.jooq.tables.VoteSubmissionEntries
 import er.codes.saltyvote.jooq.tables.VoteSubmissions
@@ -53,6 +54,11 @@ val VOTE_OPTION_EXTERNAL_DATA: VoteOptionExternalData = VoteOptionExternalData.V
  * The table <code>public.vote_option_location</code>.
  */
 val VOTE_OPTION_LOCATION: VoteOptionLocation = VoteOptionLocation.VOTE_OPTION_LOCATION
+
+/**
+ * The table <code>public.vote_option_picture</code>.
+ */
+val VOTE_OPTION_PICTURE: VoteOptionPicture = VoteOptionPicture.VOTE_OPTION_PICTURE
 
 /**
  * The table <code>public.vote_options</code>.

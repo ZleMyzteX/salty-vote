@@ -102,6 +102,12 @@ export interface AirbnbVoteOptionEnrichedDto {
      * @memberof AirbnbVoteOptionEnrichedDto
      */
     availability?: OptionAvailabilityDto;
+    /**
+     * 
+     * @type {number}
+     * @memberof AirbnbVoteOptionEnrichedDto
+     */
+    uploadedPictureVersion?: number;
 }
 
 /**
@@ -134,6 +140,7 @@ export function AirbnbVoteOptionEnrichedDtoFromJSONTyped(json: any, ignoreDiscri
         'createdByUsername': json['createdByUsername'] == null ? undefined : json['createdByUsername'],
         'location': json['location'] == null ? undefined : OptionLocationDtoFromJSON(json['location']),
         'availability': json['availability'] == null ? undefined : OptionAvailabilityDtoFromJSON(json['availability']),
+        'uploadedPictureVersion': json['uploadedPictureVersion'] == null ? undefined : json['uploadedPictureVersion'],
     };
 }
 
@@ -157,6 +164,7 @@ export function AirbnbVoteOptionEnrichedDtoToJSONTyped(value?: AirbnbVoteOptionE
         'createdByUsername': value['createdByUsername'],
         'location': OptionLocationDtoToJSON(value['location']),
         'availability': OptionAvailabilityDtoToJSON(value['availability']),
+        'uploadedPictureVersion': value['uploadedPictureVersion'],
     };
 }
 

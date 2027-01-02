@@ -2,9 +2,11 @@ package er.codes.saltyvote.vote.controller
 
 import er.codes.saltyvote.scrape.ScrapeRetryScheduler
 import er.codes.saltyvote.vote.model.VoteWithEnrichedAirbnbOptionsDto
+import er.codes.saltyvote.vote.service.OptionPictureService
 import er.codes.saltyvote.vote.service.VoteExternalDataService
 import er.codes.saltyvote.vote.service.VoteReadService
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.core.io.ByteArrayResource
 import org.springframework.core.io.FileSystemResource
 import org.springframework.core.io.Resource
 import org.springframework.http.HttpStatus
@@ -22,6 +24,7 @@ import java.io.File
 class EnrichedVoteController(
     private val voteReadService: VoteReadService,
     private val voteExternalDataService: VoteExternalDataService,
+    private val optionPictureService: OptionPictureService,
     private val scrapeRetryScheduler: ScrapeRetryScheduler,
 ) {
     private val log = KotlinLogging.logger { }
@@ -39,13 +42,20 @@ class EnrichedVoteController(
     }
 
     /**
-     * Get the downloaded picture for a specific vote option
+     * Get the picture of a specific vote option: the uploaded one, or else the one downloaded from the listing
      * Returns 404 if no picture is available yet
      */
     @GetMapping("/options/{optionId}/picture")
     fun getVoteOptionPicture(
         @PathVariable optionId: Long,
     ): ResponseEntity<Resource> {
+        optionPictureService.find(optionId)?.let { uploaded ->
+            return ResponseEntity
+                .ok()
+                .contentType(MediaType.parseMediaType(uploaded.contentType!!))
+                .body(ByteArrayResource(uploaded.content!!))
+        }
+
         val picturePath =
             voteExternalDataService.getPicturePathForOption(optionId)
                 ?: throw ResponseStatusException(

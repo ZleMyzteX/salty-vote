@@ -45,7 +45,7 @@ class AirbnbScraperTest {
 
     @Test
     fun `a block is told apart from a failure`() {
-        listOf(403, 429, 503).forEach { status ->
+        listOf(202, 403, 429, 503).forEach { status ->
             server.on(
                 "/rooms/$status",
                 status,

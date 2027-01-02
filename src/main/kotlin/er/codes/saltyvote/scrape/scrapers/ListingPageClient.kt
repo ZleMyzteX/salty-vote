@@ -16,6 +16,9 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+// 202 is how the challenge of AWS WAF answers, which protects some of the websites
+private val BLOCK_STATUSES = setOf(202, 403, 429, 503)
+
 /**
  * Sends all requests for listing data to the websites, so that they share user agent, headers and timeout.
  *
@@ -49,8 +52,12 @@ class ListingPageClient(
                 .maxBodySize(MAX_BODY_BYTES)
                 .execute()
         val bodyError = readBody(response)
-        // For errors the status is enough
-        if (bodyError != null && response.statusCode() < 400) throw bodyError
+        // For errors and blocks the status is enough
+        if (bodyError != null && response.statusCode() < 400 &&
+            response.statusCode() !in BLOCK_STATUSES
+        ) {
+            throw bodyError
+        }
         return ListingPage(response, publicUrl(response.url().toString(), url), bodyError)
     }
 
@@ -153,8 +160,6 @@ class ListingPage(
     private fun readable(): Connection.Response = bodyError?.let { throw it } ?: response
 
     private companion object {
-        val BLOCK_STATUSES = setOf(403, 429, 503)
-
         // Limited so that adding the pause to the current time cannot overflow
         val SECONDS = Regex("""\d{1,9}""")
     }

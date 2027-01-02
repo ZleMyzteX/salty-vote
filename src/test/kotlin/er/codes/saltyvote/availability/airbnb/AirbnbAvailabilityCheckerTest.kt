@@ -375,7 +375,7 @@ class AirbnbAvailabilityCheckerTest {
     // Blocks
 
     @ParameterizedTest
-    @ValueSource(ints = [403, 429, 503])
+    @ValueSource(ints = [202, 403, 429, 503])
     fun `refused requests block the site`(httpStatus: Int) {
         // Not HTML, as from a bot protection
         val headers = mapOf("Retry-After" to "3600", "Content-Type" to "application/json")

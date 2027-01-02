@@ -1,6 +1,7 @@
 package er.codes.saltyvote.scrape.scrapers
 
 import org.junit.jupiter.api.AfterEach
+import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +33,15 @@ class ListingPageClientTest {
 
         assertEquals(429, page.status)
         assertNull(page.block(now, AirbnbUrl))
+    }
+
+    @Test
+    fun `a challenge answered with 202 is a block, even if its body never arrives`() {
+        server.stallBody("/challenge", 202)
+
+        val page = server.client(Duration.ofMillis(500)).fetch("https://www.airbnb.com/challenge")
+
+        assertEquals(SiteBlock("status 202", null), page.block(now, AirbnbUrl))
     }
 
     @Test
